@@ -1,0 +1,29 @@
+/* LOCY — this app was made by Abalayla (Ammar) */
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/500.css';
+@import '@fontsource/ibm-plex-sans-arabic/600.css';
+@import '@fontsource/ibm-plex-sans-arabic/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/eb-garamond/400.css';
+@import '@fontsource/eb-garamond/500.css';
+@import '@fontsource/eb-garamond/600.css';
+@import '@fontsource/eb-garamond/400-italic.css';
+@import '@fontsource/eb-garamond/500-italic.css';
+@import './styles/locy.css';
+@import './styles/motion.css';
+@import './styles/polish.css';
+@import './styles/companion.css';
+@import './styles/magic.css';
+@import './styles/picker.css';
+@import './styles/sessions.css';
+@import './styles/setup.css';
+
+:root {
+  --font-arabic: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+}
+
+:root[data-lang='ar'] {
+  --font-sans: var(--font-arabic);
+  --font-serif: var(--font-arabic);
+}

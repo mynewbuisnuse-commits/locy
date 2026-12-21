@@ -1,0 +1,11 @@
+// LOCY — this app was made by Abalayla (Ammar)
+import fs from 'node:fs'
+const ts = [fs.readFileSync('src/lib/bridge.ts', 'utf8'), fs.readFileSync('src/lib/androidSources.ts', 'utf8')].join('\n')
+const tsm = [...new Set([...ts.matchAll(/\bcall(?:Native)?(?:<[^>]*>)?\(\s*'([^']+)'/g)].map((x) => x[1]))].sort()
+const java = fs.readFileSync('android/app/src/main/java/com/locy/app/NativeHost.java', 'utf8')
+const jm = new Set([...java.matchAll(/case "([^"]+)"/g)].map((x) => x[1]))
+for (const match of java.matchAll(/"([\w.]+)"\.equals\(method\)/g)) jm.add(match[1])
+const javaMethods = [...jm].sort()
+console.log('TS methods:', tsm.length, 'Java cases:', javaMethods.length)
+console.log('MISSING in Java:', tsm.filter((m) => !jm.has(m)))
+console.log('Java-only:', javaMethods.filter((m) => !tsm.includes(m)))

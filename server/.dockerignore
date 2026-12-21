@@ -1,0 +1,12 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+*.log
+.env
+.env.*
+README.md
+Dockerfile
+fly.toml
+.dockerignore

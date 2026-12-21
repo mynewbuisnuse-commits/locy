@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LOCY — this app was made by Abalayla (Ammar) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20,3C11,3 5,8 5,15c0,1.2 0.2,2.2 0.6,3.1L3,21l1.4,1.4 2.7,-2.6C8,20.6 9.1,21 10.3,21 17,21 21,14.5 21,3Z" />
+</vector>

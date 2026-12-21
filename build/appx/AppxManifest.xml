@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+
+  <Identity
+    Name="ABALAYLA.exe.locy"
+    Publisher="CN=53A79CA5-C8C3-4A2C-B20F-3A3C688C3015"
+    Version="1.2.2.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Locy</DisplayName>
+    <PublisherDisplayName>ABALAYLA.exe</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+    <Description>Locy is a study companion that reads your books and PDFs on your PC and answers with page references.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="ar" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="app\LOCY.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Locy"
+        Description="Study with AI without distractions."
+        BackgroundColor="#f4e0c6"
+        Square150x150Logo="assets\Square150x150Logo.png"
+        Square44x44Logo="assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="assets\Wide310x150Logo.png" ShortName="Locy" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

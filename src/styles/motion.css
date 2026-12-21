@@ -1,0 +1,84 @@
+/* LOCY — this app was made by Abalayla (Ammar) */
+
+:root { --edge: -1; --spring: cubic-bezier(0.34, 1.56, 0.64, 1); --snap: cubic-bezier(0.2, 0.9, 0.3, 1); }
+[dir='rtl'] { --edge: 1; }
+
+@keyframes rise-up   { from { opacity: 0; transform: translateY(16px); } }
+@keyframes pop-spring { 0% { opacity: 0; transform: scale(0.82); } 100% { opacity: 1; transform: none; } }
+@keyframes page-in   { from { opacity: 0; transform: translateY(20px) scale(0.985); } }
+@keyframes page-push { from { opacity: 0; transform: translateX(calc(var(--edge) * -44px)); } }
+@keyframes title-in  { from { opacity: 0; transform: translateY(14px); letter-spacing: 0.05em; } }
+@keyframes modal-in  { from { opacity: 0; transform: translateY(18px) scale(0.92); } }
+@keyframes palette-in { from { opacity: 0; transform: translateY(-14px) scale(0.97); } }
+@keyframes toast-spring { from { opacity: 0; transform: translateX(calc(var(--edge) * -48px)) scale(0.94); } }
+@keyframes timer-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes seg-pop   { 0% { transform: scale(0.88); } 100% { transform: none; } }
+@keyframes btn-sweep { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+@keyframes bar-shine { from { transform: translateX(-120%); } to { transform: translateX(260%); } }
+@keyframes expand-in { from { opacity: 0; transform: translateY(-8px); clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes msg-user  { from { opacity: 0; transform: translateX(calc(var(--edge) * -22px)) translateY(10px) scale(0.92); } }
+@keyframes msg-bot   { from { opacity: 0; transform: translateY(12px); } }
+@keyframes bob       { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes dot-wave  { 0%, 60%, 100% { transform: translateY(0); opacity: 0.35; } 30% { transform: translateY(-5px); opacity: 1; } }
+@keyframes hero-sweep { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(120%); } }
+@keyframes focus-ping { from { outline-offset: 7px; outline-color: transparent; } }
+@keyframes logo-pop  { 0% { opacity: 0; transform: scale(0.4) rotate(-14deg); } 70% { transform: scale(1.08) rotate(3deg); } 100% { opacity: 1; transform: none; } }
+@keyframes check-pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+.page { animation: page-in 460ms var(--ease-out) backwards; }
+@media (max-width: 760px) { .page { animation-name: page-push; animation-duration: 380ms; } }
+.page__title { animation: title-in 560ms var(--ease-out) 60ms backwards; }
+.page__inner > * { animation: rise-up 520ms var(--ease-out) backwards; }.row-expand { animation: expand-in 340ms var(--ease-out); transform-origin: top; }
+
+.row__icon { transition: transform 420ms var(--spring); }
+.row__chev { transition: transform 300ms var(--spring); }
+button.row:active { transform: scale(0.985); }
+
+.btn { transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), transform 280ms var(--spring), opacity var(--dur) var(--ease), box-shadow 200ms var(--ease); }
+.btn:active:not(:disabled) { transform: scale(0.96); transition-duration: 90ms; }
+.btn--primary { background-size: 250% 100%; background-position: 100% 0; }
+.icon-btn { transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform 280ms var(--spring); }.switch__thumb { transition: transform 380ms var(--spring), scale 160ms var(--ease); }
+.segmented__item.is-active { animation: seg-pop 380ms var(--spring); }.progress > span { position: relative; overflow: hidden; }:where(button, a, input, textarea, [role='button'], [tabindex]):focus-visible { animation: focus-ping 380ms var(--ease-out); }@keyframes msg-fade { from { opacity: 0; } }
+.message__footer { transform: translateY(4px); transition: opacity var(--dur), transform 280ms var(--ease-out); }
+.message:hover .message__footer, .message:focus-within .message__footer, .message:last-of-type .message__footer { transform: none; }.locy-dot--typing i { animation: dot-wave 1.1s ease-in-out infinite; }.thinking__body { animation: expand-in 320ms var(--ease-out); }
+.attachment { animation: pop-spring 420ms var(--spring) backwards; }
+.chat-empty__greeting { animation: rise-up 640ms var(--ease-out) backwards; }
+.chat-empty__action { animation: pop-spring 480ms var(--spring) backwards; transition: background var(--dur), transform 300ms var(--spring); }.chat-jump { animation: pop-spring 420ms var(--spring) backwards, bob 2s ease-in-out 600ms infinite; }
+.composer { transition: border-color var(--dur) var(--ease), box-shadow 240ms var(--ease), transform 360ms var(--spring); }
+.composer:focus-within { transform: translateY(-2px); }
+.composer__send { transition: opacity var(--dur), transform 300ms var(--spring); }.chat-head__nav { transition: background var(--dur), color var(--dur), transform 280ms var(--spring); }
+
+.modal { animation: modal-in 440ms var(--spring); }.palette { animation: palette-in 360ms var(--spring); }
+.palette__item { animation: rise-up 300ms var(--ease-out) backwards; transition: background var(--dur) var(--ease), transform 240ms var(--spring); }.palette__item-arrow { opacity: 0; transform: translateX(calc(var(--edge) * 6px)); transition: opacity var(--dur), transform 300ms var(--spring); }.toast { position: relative; overflow: hidden; animation: toast-spring 520ms var(--spring); }[dir='rtl'] .toast::after { transform-origin: 100% 50%; }@media (hover: hover) {
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn--primary:hover:not(:disabled) { background-image: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--inverse) 24%, transparent) 50%, transparent 65%); animation: btn-sweep 760ms var(--ease-out); }
+  .icon-btn:hover:not(:disabled) svg { transform: scale(1.14); }
+  .page__back:hover svg { transform: translateX(calc(var(--edge) * 4px)); }
+  button.row:hover .row__icon { transform: scale(1.14) rotate(-6deg); }
+  button.row:hover .row__chev { transform: translateX(calc(var(--edge) * -4px)); }
+  .chat-empty__action:hover { transform: translateY(-2px); }
+  .composer__send:hover:not(:disabled) svg { transform: translateY(-2px) scale(1.1); }
+  .attachment:hover { transform: translateY(-2px); }
+}@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+}
+
+.mascot--bob { animation: bob 3.4s ease-in-out infinite; }
+
+.say { animation: pop-spring 420ms var(--spring) backwards; transform-origin: 50% 100%; }
+.say--meet { transform-origin: 20% 100%; }@keyframes confetti-burst {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.6); }
+  12% { opacity: 1; }
+  40% { transform: translate(calc(var(--x) * 0.8), calc(var(--y) * -0.7)) rotate(calc(var(--r) * 0.5)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); }
+}
+@keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 35%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+.zzz b { animation: zzz-float 2.4s ease-in-out infinite; }
+.zzz b:nth-child(2) { animation-delay: 0.5s; }
+.zzz b:nth-child(3) { animation-delay: 1s; }
+@keyframes arrow-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes zzz-float { 0% { opacity: 0; transform: translateY(6px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+
+.rail-row-wrap { transition: background 160ms var(--ease); border-radius: 10px; }
+.rail-chats .rail-row-wrap { animation: rise-up 440ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.rail-chats .rail-chat--more { animation: rise-up 420ms var(--ease-out) backwards; animation-delay: 140ms; }

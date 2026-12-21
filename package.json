@@ -1,0 +1,223 @@
+{
+  "name": "locy",
+  "productName": "LOCY",
+  "version": "1.2.2",
+  "description": "LOCY: your study companion, on your device",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.js",
+  "author": "Abalayla (Ammar)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "tsc --noEmit && vite build",
+    "start": "electron .",
+    "vendor:llama": "node scripts/fetch-llama.mjs",
+    "make:icon": "node scripts/make-ico.mjs",
+    "prepackage": "node scripts/make-ico.mjs",
+    "prepackage:win": "node scripts/make-ico.mjs",
+    "prepackage:mac": "node scripts/make-ico.mjs",
+    "prepackage:store": "node scripts/make-ico.mjs",
+    "package": "npm run build && node scripts/fetch-llama.mjs && electron-builder",
+    "package:win": "npm run build && node scripts/fetch-llama.mjs --tier=win-vulkan-x64,win-cpu-x64 && electron-builder --win",
+    "package:mac": "npm run build && node scripts/fetch-llama.mjs --tier=macos-arm64 && electron-builder --mac",
+    "preview": "vite preview --port 4173",
+    "package:store": "npm run build && node scripts/fetch-llama.mjs --tier=win-vulkan-x64,win-cpu-x64 && node scripts/store-build.mjs",
+    "android:web": "vite build && node scripts/android.mjs web",
+    "android:apk": "npm run android:web && node scripts/android.mjs apk assembleDebug",
+    "android:release": "npm run android:web && node scripts/android.mjs apk assembleRelease",
+    "check:i18n": "node scripts/check.mjs i18n",
+    "check:bridge": "node scripts/check.mjs bridge",
+    "check:bridge-diff": "node scripts/bridge-diff.mjs",
+    "check:ipc": "node scripts/check-ipc-imports.mjs",
+    "check": "node scripts/check.mjs",
+    "smoke:llama": "node scripts/smoke-llama.mjs",
+    "test": "vitest run",
+    "version:bump": "node scripts/bump-version.mjs",
+    "verify:fixes": "node scripts/verify-fixes.mjs"
+  },
+  "build": {
+    "appId": "com.locy.workstation",
+    "productName": "LOCY",
+    "icon": "build/icon.ico",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "pack",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/tessdata",
+        "to": "tessdata",
+        "filter": [
+          "*.traineddata"
+        ]
+      },
+      {
+        "from": "vendor/tesseract-bin",
+        "to": "tesseract-bin",
+        "filter": [
+          "**/*",
+          "!**/*.pdb",
+          "!**/*.lib",
+          "!**/*.exp",
+          "!**/doc/**",
+          "!**/test/**",
+          "!**/tests/**",
+          "!**/osd.traineddata"
+        ]
+      },
+      {
+        "from": "vendor/poppler-bin",
+        "to": "poppler-bin",
+        "filter": [
+          "**/*",
+          "!**/*.pdb",
+          "!**/*.lib",
+          "!**/*.exp",
+          "!**/doc/**",
+          "!**/test/**",
+          "!**/tests/**"
+        ]
+      },
+      {
+        "from": "vendor/share/poppler",
+        "to": "share/poppler"
+      },
+      {
+        "from": "node_modules/@napi-rs/canvas-win32-x64-msvc",
+        "to": "napi-canvas",
+        "filter": [
+          "skia.win32-x64-msvc.node",
+          "icudtl.dat"
+        ]
+      },
+      {
+        "from": "bundled-models",
+        "to": "models",
+        "filter": [
+          "layla-llm-silver-Q4_K_M.gguf",
+          "mmproj-LFM3-VL-2B-Q8_0.gguf",
+          "Qwen3-Embedding-0.6B-Q8_0.gguf"
+        ]
+      },
+      {
+        "from": "vendor/llama",
+        "to": "llama",
+        "filter": [
+          "**/*",
+          "!**/*.pdb",
+          "!**/*.lib",
+          "!**/*.exp",
+          "!**/doc/**",
+          "!**/test/**",
+          "!**/tests/**"
+        ]
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/@napi-rs/**",
+      "node_modules/pdfjs-dist/node_modules/@napi-rs/**",
+      "node_modules/pdfjs-dist/standard_fonts/**",
+      "node_modules/pdfjs-dist/wasm/**",
+      "node_modules/pdfjs-dist/build/pdf*.mjs",
+      "node_modules/pdfjs-dist/legacy/build/pdf*.mjs",
+      "node_modules/node-fetch/**",
+      "node_modules/whatwg-url/**",
+      "node_modules/tr46/**",
+      "node_modules/webidl-conversions/**",
+      "node_modules/bmp-js/**",
+      "node_modules/idb-keyval/**",
+      "node_modules/is-electron/**",
+      "node_modules/is-url/**",
+      "node_modules/regenerator-runtime/**",
+      "node_modules/wasm-feature-detect/**",
+      "node_modules/zlibjs/**"
+    ],
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US",
+      "ar"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "executableName": "LOCY"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-${version}-Setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development"
+    },
+    "appx": {
+      "applicationId": "App",
+      "identityName": "ABALAYLA.exe.locy",
+      "publisher": "CN=53A79CA5-C8C3-4A2C-B20F-3A3C688C3015",
+      "publisherDisplayName": "ABALAYLA.exe",
+      "displayName": "Locy",
+      "backgroundColor": "#f4e0c6",
+      "languages": [
+        "ar",
+        "en-US"
+      ],
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
+      "showNameOnTiles": true,
+      "capabilities": [
+        "runFullTrust"
+      ]
+    }
+  },
+  "dependencies": {
+    "@fontsource/eb-garamond": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.2.7",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "@napi-rs/canvas": "^0.1.80",
+    "highlight.js": "^11.11.1",
+    "lucide-react": "^0.544.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.18.5",
+    "remark-gfm": "^4.0.1",
+    "tesseract.js": "5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^6.2.1",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  }
+}

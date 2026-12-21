@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<!-- LOCY — this app was made by Abalayla (Ammar) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy | Locy</title>
+<meta name="description" content="What happens to your book and your questions. On your PC nothing leaves it. In cloud mode only your question and the passages that answer it are sent.">
+<meta name="theme-color" content="#f3f5f0">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="preload" href="assets/fonts/gaegu-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Gaegu;font-weight:400;font-style:normal;src:url(assets/fonts/gaegu-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
+@font-face{font-family:Gaegu;font-weight:700;font-style:normal;src:url(assets/fonts/gaegu-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
+@font-face{font-family:Caveat;font-weight:600 700;font-style:normal;src:url(assets/fonts/caveat-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
+@font-face{font-family:Caveat;font-weight:600 700;font-style:normal;src:url(assets/fonts/caveat-latin-ext-700.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:400;font-style:normal;src:url(assets/fonts/eb-garamond-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:500;font-style:normal;src:url(assets/fonts/eb-garamond-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:600;font-style:normal;src:url(assets/fonts/eb-garamond-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:700;font-style:normal;src:url(assets/fonts/eb-garamond-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:500;font-style:italic;src:url(assets/fonts/eb-garamond-latin-500-italic.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;src:url(assets/fonts/plex-arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;src:url(assets/fonts/plex-arabic-600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;font-display:swap}
+
+:root{
+  --paper:#f3f5f0;
+  --ink:#10241a;
+  --leaf:#173a28;
+  --night:#0d1f16;
+  --mute:#68776d;
+  --gold:#e3ac3d;
+  --line:rgba(16,36,26,.16);
+  --sans:"IBM Plex Sans Arabic","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --display:"EB Garamond","IBM Plex Sans Arabic",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:20px;font-weight:400;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1040px,100% - 40px);margin-inline:auto}
+
+header{border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;height:72px;gap:16px}
+.mark{display:inline-flex;align-items:center;gap:10px;height:50px;padding:0 20px 0 7px;border-radius:999px;background:#fff;font-family:var(--display);font-weight:600;font-size:27px;box-shadow:0 0 0 1px var(--line);text-decoration:none}
+.mark img{width:36px;height:36px;border-radius:12px}
+.back{font-size:15px;font-weight:600;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:5px}
+
+main{padding:clamp(48px,8vw,104px) 0 clamp(56px,8vw,96px)}
+
+.title{display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
+h1{font-family:var(--display);font-size:clamp(72px,13vw,168px);font-weight:600;letter-spacing:-.03em;line-height:.8}
+.title img{flex:none;height:clamp(120px,16vw,200px);width:auto;margin:0 clamp(0px,4vw,56px) -6px 0}
+.date{margin-top:28px;font-size:14px;color:var(--mute)}
+.summary{margin-top:30px;max-width:27em;font-family:var(--display);font-size:clamp(25px,3vw,36px);font-weight:500;line-height:1.22}
+
+.where{width:100%;margin-top:clamp(44px,6vw,72px);border-collapse:collapse;font-size:17px;line-height:1.45}
+.where th,.where td{padding:16px 24px 16px 0;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+.where thead td{border-top:0;padding:0}
+.where thead th{padding-top:0;border-top:0;padding-bottom:14px;font-weight:600}
+.where thead small{display:block;margin-top:2px;font-size:13px;font-weight:400;color:var(--mute)}
+.where tbody th{width:19%;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);padding-top:20px}
+.where thead th:first-child{width:19%}
+.where tbody tr:last-child th,.where tbody tr:last-child td{border-bottom:1px solid var(--line)}
+
+.item{display:grid;grid-template-columns:19% minmax(0,1fr);gap:24px;padding:30px 0;border-top:1px solid var(--line)}
+.item:first-of-type{margin-top:clamp(52px,7vw,88px)}
+.item:last-of-type{border-bottom:1px solid var(--line)}
+.item h2{font-family:var(--display);font-size:25px;font-weight:600;line-height:1.1}
+.item h2 small{display:block;margin-top:6px;font-family:var(--sans);font-size:13px;font-weight:400;line-height:1.35;color:var(--mute)}
+.item p{max-width:38em;color:#2c3f34}
+.item p + p{margin-top:14px}
+.item b{color:var(--ink)}
+.nb{white-space:nowrap}
+.item a{text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:3px}
+
+footer{overflow:hidden;padding:0 5vw 18px}
+.foot-links{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:15px;color:var(--mute)}
+.links-nav{display:flex;gap:20px}
+.foot-links a{text-decoration:underline;text-underline-offset:3px;cursor:pointer}.foot-links a:hover{color:var(--ink)}
+.giant{margin:10px 0 .02em;text-align:center;font-family:var(--display);font-size:min(40vw,520px);font-weight:600;letter-spacing:-.03em;line-height:1;color:var(--leaf);user-select:none;pointer-events:none}
+
+@media(max-width:760px){
+  .top{height:64px}
+  .mark{height:46px;font-size:25px}
+  .title img{height:96px;margin-right:0}
+  .item{grid-template-columns:1fr;gap:10px;padding:24px 0}
+  .where thead{position:absolute;left:-9999px}
+  .where,.where tbody,.where tr,.where th,.where td{display:block}
+  .where tr{padding:16px 0;border-top:1px solid var(--line)}
+  .where tr:last-child{border-bottom:1px solid var(--line)}
+  .where tbody th,.where td{width:auto;padding:0;border:0}
+  .where tbody tr:last-child th,.where tbody tr:last-child td{border-bottom:0}
+  .where tbody th{margin-bottom:8px}
+  .where td{margin-top:6px}
+  .where td::before{content:attr(data-label);display:block;font-size:13px;font-weight:600;color:var(--mute)}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header><div class="wrap top">
+  <a class="mark" href="./"><img src="assets/icon.png" width="36" height="36" alt="">Locy</a>
+  <a class="back" href="./">Back to Locy</a>
+</div></header>
+
+<main class="wrap">
+
+  <div class="title">
+    <h1>Privacy</h1>
+    <img src="assets/lucy/wave.webp" width="302" height="446" alt="" aria-hidden="true">
+  </div>
+  <p class="date">Last updated December 14, 2026</p>
+  <p class="summary">On your PC, your book never leaves it. In cloud mode, your question and the few passages that answer it go to an online provider, and nothing else.</p>
+
+  <table class="where">
+    <caption style="position:absolute;left:-9999px">Where your data goes in each mode</caption>
+    <thead>
+      <tr><td></td>
+        <th scope="col">Local mode<small>Windows</small></th>
+        <th scope="col">Cloud mode<small>Android, or optional on Windows</small></th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Your book</th>
+        <td data-label="Local mode">Stays on your PC.</td>
+        <td data-label="Cloud mode">Only the passages that relate to your question are sent, never the whole book.</td></tr>
+      <tr><th scope="row">Your question</th>
+        <td data-label="Local mode">Answered on your PC by layla-llm.</td>
+        <td data-label="Cloud mode">Sent to a cloud provider.</td></tr>
+      <tr><th scope="row">Scanned pages</th>
+        <td data-label="Local mode">Read with OCR on your PC.</td>
+        <td data-label="Cloud mode">A page image is sent only if cloud OCR is used.</td></tr>
+      <tr><th scope="row">Chats and notes</th>
+        <td data-label="Local mode">Kept in Locy's storage on your device.</td>
+        <td data-label="Cloud mode">Kept in Locy's storage on your device.</td></tr>
+    </tbody>
+  </table>
+
+  <section class="item" id="local">
+    <h2>Local mode<small>Windows</small></h2>
+    <div>
+      <p>On Windows, Locy can do everything on your computer. It pulls the text out of your book, reads scanned pages with OCR, builds the search index and writes the answers, all on your machine. The answers come from <b class="nb">layla-llm</b>, the model installed on your PC.</p>
+      <p>Your books, chats and notes sit in Locy's own storage on your computer. While you stay in local mode, nothing about your book goes to a cloud provider. There is no account to create and there are no ads.</p>
+    </div>
+  </section>
+
+  <section class="item" id="cloud">
+    <h2>Cloud mode<small>Android, or optional on Windows</small></h2>
+    <div>
+      <p>When you use cloud, each question goes to a cloud provider together with the passages from your book that relate to it. Not the whole book. If a scanned page needs cloud OCR, an image of that page goes too.</p>
+      <p>The provider handles that material under its own terms and privacy policy. Treat it like any online service and keep unrelated secrets out of your questions.</p>
+      <p>If the cloud can't be reached, Locy says there's no connection. <b>It does not send your book anywhere else.</b> And when you switch back to local, nothing more is sent.</p>
+    </div>
+  </section>
+
+  <section class="item" id="downloads">
+    <h2>Downloads and updates</h2>
+    <p>Models and app updates come straight from the host you picked, such as Hugging Face or the Microsoft Store. That host sees what any server sees, like your IP address and what you asked for, and handles it under its own privacy policy.</p>
+  </section>
+
+  <section class="item" id="website">
+    <h2>This website</h2>
+    <p>These pages are static. We set no tracking cookies and run no analytics here. Our hosting provider may still keep ordinary server logs (IP address, browser, the page you asked for) to serve the site and keep it secure.</p>
+  </section>
+
+  <section class="item" id="storage">
+    <h2>Storage and security</h2>
+    <p>Your books, models, chats and settings stay in Locy's storage on your device until you delete them in the app. Part of keeping them private is keeping your device updated and locked. Locy can't protect files on a device someone else can unlock.</p>
+  </section>
+
+  <section class="item" id="children">
+    <h2>Children</h2>
+    <p>Locy is a study tool for students and self-learners. It has no accounts, and we don't knowingly collect personal information from children.</p>
+  </section>
+
+  <section class="item" id="changes">
+    <h2>Changes</h2>
+    <p>If this policy changes, the new version replaces this page and the date at the top changes with it. The same policy is published on the <a href="https://apps.microsoft.com/detail/9nsn0nkt333x?hl=en-US&amp;gl=EG" rel="noopener">Microsoft Store listing</a> for Locy, so both always say the same thing.</p>
+  </section>
+
+  <section class="item" id="contact">
+    <h2>Contact</h2>
+    <p>Questions about privacy? Email us at <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=mynewbuisnuse@gmail.com&amp;su=Locy%20Support" target="_blank" rel="noopener">mynewbuisnuse@gmail.com</a>.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="foot-links"><span>© 2026 ABALAYLA</span><span class="links-nav"><a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=mynewbuisnuse@gmail.com&amp;su=Locy%20Support" target="_blank" rel="noopener">Support</a><a href="./">Back to Locy</a></span></div>
+  <div class="giant" aria-hidden="true">Locy</div>
+</footer>
+
+</body>
+</html>

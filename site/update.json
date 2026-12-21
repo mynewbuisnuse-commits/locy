@@ -1,0 +1,6 @@
+{
+  "version": "1.2.2",
+  "payload": "https://locy.top/download/Locy-update-1.2.2.asar",
+  "sha256": "8be46e9dc3169fc57fe8d647d5f77454e0d45fe50600baf7b4acfa041d0af12f",
+  "notes": "Floating sidebar and main card, window controls inside the main card, transparent rounded window, collapsible settings, model-written chat titles, typing card only in new chats."
+}

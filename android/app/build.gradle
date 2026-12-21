@@ -1,0 +1,130 @@
+// LOCY — this app was made by Abalayla (Ammar)
+plugins {
+    id 'com.android.application'
+}
+
+def packageJson = new groovy.json.JsonSlurper().parseText(rootProject.file('../package.json').text)
+def packageVersion = (packageJson.version ?: '0.0.0').toString().trim()
+
+def semverMatcher = packageVersion =~ /^v?(\d+)\.(\d+)\.(\d+)/
+def hasSemver = semverMatcher.find()
+def semverMajor = hasSemver ? semverMatcher.group(1).toInteger() : 0
+def semverMinor = hasSemver ? semverMatcher.group(2).toInteger() : 0
+def semverPatch = hasSemver ? semverMatcher.group(3).toInteger() : 0
+def derivedVersionCode = semverMajor * 10000 + semverMinor * 100 + semverPatch
+
+def versionNameOverride = project.findProperty('versionName') ?: System.getenv('LOCY_VERSION_NAME')
+def versionCodeOverride = project.findProperty('versionCode') ?: System.getenv('LOCY_VERSION_CODE')
+
+def resolvedVersionName = versionNameOverride ? versionNameOverride.toString() : packageVersion
+def resolvedVersionCode = versionCodeOverride ? versionCodeOverride.toString().toInteger() : derivedVersionCode
+
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+def hasKeystore = keystorePropsFile.exists()
+if (hasKeystore) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def localPropsFile = rootProject.file('local.properties')
+def localProps = new Properties()
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { localProps.load(it) }
+}
+def llamaDir = (localProps.getProperty('locy.llamaDir') ?: System.getenv('LOCY_LLAMA_DIR') ?: '').replace('\\', '/')
+
+android {
+    namespace 'com.locy.app'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    ndkVersion '27.2.12479018'
+
+    signingConfigs {
+        release {
+            if (hasKeystore) {
+                storeFile rootProject.file(keystoreProps.getProperty('storeFile'))
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+                v1SigningEnabled true
+                v2SigningEnabled true
+                enableV3Signing true
+            }
+        }
+    }
+
+    defaultConfig {
+        applicationId 'com.locy.app'
+        minSdk 26
+        targetSdk 36
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+        externalNativeBuild {
+            cmake {
+                arguments "-DLOCY_LLAMA_DIR=${llamaDir}", "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
+                cppFlags '-O3 -std=c++17'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+
+    androidResources {
+        noCompress 'gguf'
+    }
+}
+
+def releaseTaskPattern = ~/(?i)^(assemble|bundle|package|install|sign).*release$/
+
+gradle.taskGraph.whenReady { graph ->
+    if (hasKeystore) {
+        return
+    }
+    def releaseTasks = graph.allTasks.findAll { task ->
+        task.project == project && releaseTaskPattern.matcher(task.name).matches() && !task.name.contains('Test')
+    }
+    if (!releaseTasks.isEmpty()) {
+        throw new GradleException(
+            "Release signing is not configured: ${keystorePropsFile.absolutePath} is missing.\n" +
+            "Create android/keystore.properties with storeFile, storePassword, keyAlias and keyPassword " +
+            "before running ${releaseTasks*.name.join(', ')}. Debug builds (assembleDebug) do not need it."
+        )
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
+}

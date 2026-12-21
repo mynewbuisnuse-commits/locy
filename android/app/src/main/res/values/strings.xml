@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LOCY — this app was made by Abalayla (Ammar) -->
+<resources>
+    <string name="app_name">LOCY</string>
+
+    <string name="download_channel_name">تحميل الموديلات</string>
+    <string name="download_channel_description">بيبان هنا تقدّم تحميل الموديلات وخلاص التحميل.</string>
+    <string name="download_title_one">بينزل %1$s</string>
+    <string name="download_title_many">%1$d تحميلات شغالة</string>
+    <string name="download_progress">%1$s من %2$s · %3$d%%</string>
+    <string name="download_starting">بيبدأ…</string>
+    <string name="download_done_title">التحميل خلص</string>
+    <string name="download_done_text">%1$s جاهز في موديلاتك.</string>
+
+    <string name="reminder_channel_name">لوسي بتسلّم عليك</string>
+    <string name="reminder_channel_description">تذكيرات خفيفة من لوسي. تقدر توقفها أو تغيّر مواعيدها من الإعدادات.</string>
+
+    <string name="answer_channel_name">إجابات لوسي</string>
+    <string name="answer_channel_description">إجابات لوسي لما تكون واخد التطبيق في الخلفية، وتقدّم قراءة الكتب.</string>
+
+    <string name="download_waiting_network">في انتظار الشبكة…</string>
+</resources>

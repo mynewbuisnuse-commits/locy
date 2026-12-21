@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<!-- LOCY — this app was made by Abalayla (Ammar) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Locy | Lock in and study</title>
+<meta name="description" content="Study without distractions. Local AI on your PC.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Locy | Lock in and study">
+<meta property="og:description" content="Study without distractions.">
+<meta property="og:image" content="https://locy.top/assets/og-wide.png">
+<meta property="og:url" content="https://locy.top/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f3f5f0">
+<link rel="icon" href="assets/icon.png">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="preload" href="assets/fonts/gaegu-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Gaegu;font-weight:400;font-style:normal;src:url(assets/fonts/gaegu-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
+@font-face{font-family:Gaegu;font-weight:700;font-style:normal;src:url(assets/fonts/gaegu-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
+@font-face{font-family:Caveat;font-weight:600 700;font-style:normal;src:url(assets/fonts/caveat-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
+@font-face{font-family:Caveat;font-weight:600 700;font-style:normal;src:url(assets/fonts/caveat-latin-ext-700.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:400;font-style:normal;src:url(assets/fonts/eb-garamond-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:500;font-style:normal;src:url(assets/fonts/eb-garamond-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:600;font-style:normal;src:url(assets/fonts/eb-garamond-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:700;font-style:normal;src:url(assets/fonts/eb-garamond-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"EB Garamond";font-weight:500;font-style:italic;src:url(assets/fonts/eb-garamond-latin-500-italic.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;src:url(assets/fonts/plex-arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;src:url(assets/fonts/plex-arabic-600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;font-display:swap}
+
+:root{
+  --paper:#f3f5f0;
+  --ink:#10241a;
+  --leaf:#173a28;
+  --night:#0d1f16;
+  --mute:#6b7a70;
+  --gold:#e3ac3d;
+  --sans:"IBM Plex Sans Arabic","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif:"EB Garamond","IBM Plex Sans Arabic",Georgia,"Times New Roman",serif;
+  --display:"EB Garamond","IBM Plex Sans Arabic",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:20px;font-weight:400;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+img{display:block;max-width:100%}
+
+.stage{position:relative;isolation:isolate;margin:12px;height:calc(100svh - 24px);min-height:700px;max-height:1100px;border-radius:34px;overflow:hidden;background:#dbe6d6}
+.mosaic{--h:clamp(170px,26svh,270px);position:absolute;left:50%;top:50%;width:max-content;display:flex;flex-direction:column;gap:14px;transform:translate(-50%,-50%) rotate(-9deg);z-index:0}
+.row{display:flex;gap:14px;width:max-content;animation:drift 150s linear infinite;will-change:transform}
+.row:nth-child(even){animation-direction:reverse;animation-duration:190s}
+@keyframes drift{to{transform:translateX(calc(-33.3333% - 4.67px))}}
+.tile{flex:none;height:var(--h);width:calc(var(--h)*var(--w));border-radius:24px;overflow:hidden;background:var(--bg,#f6f6f3);box-shadow:inset 0 0 0 1px rgba(16,36,26,.06)}
+.tile img{width:100%;height:100%}
+.tile.m img{object-fit:contain;object-position:center bottom;padding:9% 8% 0}
+.tile.p img{object-fit:cover}
+.tile.s img{object-fit:cover;object-position:left top}
+
+.mark{position:absolute;z-index:6;top:18px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:10px;height:54px;padding:0 22px 0 9px;border-radius:999px;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);font-family:var(--display);font-weight:600;font-size:27px;letter-spacing:0}
+.mark img{width:38px;height:38px;border-radius:12px}
+
+.float{position:absolute;z-index:5;left:50%;top:calc(50% + 28px);transform:translate(-50%,-50%);width:min(476px,calc(100% - 28px));display:grid;gap:10px}
+.card{border-radius:32px}
+.card.white{background:#fff;padding:28px 30px 26px;box-shadow:0 0 0 9px rgba(255,255,255,.4),0 40px 90px rgba(16,36,26,.2)}
+h1{font-family:var(--display);font-size:clamp(46px,4.9vw,62px);font-weight:700;letter-spacing:-.015em;line-height:1;color:var(--ink)}
+.white p{margin-top:14px;font-size:17px;line-height:1.3;color:var(--mute)}
+.white .ar{margin-top:4px;direction:rtl;text-align:left;unicode-bidi:isolate;font-weight:600}
+.card.dark{background:var(--night);color:#fff;padding:22px 20px 20px;box-shadow:0 0 0 9px rgba(255,255,255,.28),0 40px 90px rgba(16,36,26,.25)}
+.dark h2{padding:0 6px;font-family:var(--display);font-size:30px;font-weight:600;letter-spacing:0;line-height:1}
+.dark .note{padding:0 6px;margin-top:6px;font-size:14px;color:rgba(255,255,255,.5)}
+.field{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:10px;padding:13px 13px 13px 20px;border-radius:22px;background:rgba(255,255,255,.1);transition:background .2s}
+.field:hover{background:rgba(255,255,255,.17)}
+.field:first-of-type{margin-top:16px}
+.field b{display:block;font-size:18px;font-weight:600;letter-spacing:0}
+.field small{display:block;margin-top:2px;font-size:14px;line-height:1.25;color:rgba(255,255,255,.58)}
+.field .beta{display:inline-block;margin-left:4px;padding:1px 7px 2px;border-radius:999px;background:var(--gold);color:var(--night);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;vertical-align:2px}
+.go{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--night)}
+
+.piece{position:relative;isolation:isolate;width:calc(100% - 24px);max-width:1120px;margin:16px auto;border-radius:32px;overflow:hidden;background:var(--bg);color:var(--fg,var(--ink))}
+.piece-in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;gap:clamp(20px,3.5vw,56px);padding:clamp(28px,4vw,56px)}
+.piece.flip .piece-in{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
+.piece.flip .copy{order:2}
+.p1{--bg:#b9dcc6}
+.p2{--bg:#1c4430;--fg:#f3f5f0}
+
+.copy{max-width:540px}
+.piece h2{font-family:var(--display);font-size:clamp(38px,4.4vw,60px);font-weight:700;letter-spacing:-.02em;line-height:1.02;text-wrap:balance}
+.lead{margin-top:16px;max-width:29em;font-size:clamp(16px,1.25vw,19px);line-height:1.55;opacity:.85}
+.spec{margin-top:22px;font-size:16px;line-height:1.45}
+.spec div{display:grid;grid-template-columns:96px 1fr;gap:16px;padding:11px 0;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)}
+.spec dt{padding-top:2px;font-size:16px;font-weight:600;letter-spacing:.01em;opacity:.9}
+
+
+.art{position:relative;display:grid;place-items:center;min-width:0;min-height:clamp(200px,26vw,320px)}
+.art::before{content:"";position:absolute;width:clamp(210px,24vw,300px);aspect-ratio:1;border-radius:50%}
+.p1 .art::before{background:rgba(255,255,255,.42)}
+.p2 .art::before{background:rgba(255,255,255,.08)}
+.char{position:relative;z-index:1;display:block;width:auto;height:clamp(200px,23vw,290px);max-width:100%;filter:drop-shadow(0 16px 20px rgba(10,30,20,.24))}
+.p2 .char{height:clamp(220px,26vw,330px)}
+
+.js .piece{opacity:0;translate:0 64px;transition:opacity .55s ease,translate .8s cubic-bezier(.2,.8,.3,1)}
+.js .piece.in{opacity:1;translate:0 0}
+.piece-in{transform:translateY(var(--drift,0px))}
+.js .piece .char{opacity:0;translate:0 44px;scale:.94;transition:opacity .5s ease .14s,translate .75s cubic-bezier(.2,.8,.3,1) .14s,scale .75s cubic-bezier(.2,.8,.3,1) .14s}
+.js .piece.in .char{opacity:1;translate:0 0;scale:1}
+@keyframes rise{from{opacity:0;translate:0 40px}to{opacity:1;translate:0 0}}
+.js .float .card{animation:rise .7s cubic-bezier(.2,.8,.3,1) both}
+.js .float .card.dark{animation-delay:.12s}
+
+footer{overflow:hidden;padding:30px 5vw 20px}
+.links{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--mute)}
+.links-nav{display:flex;gap:20px}
+.links a{text-decoration:underline;text-underline-offset:3px;cursor:pointer}.links a:hover{color:var(--ink)}
+.giant{margin:clamp(8px,2vw,28px) 0 .02em;text-align:center;font-family:var(--display);font-size:min(40vw,600px);font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--leaf);user-select:none;pointer-events:none}
+
+@media(max-width:860px){
+  body{font-size:16px}
+  .stage{border-radius:28px;min-height:680px}
+  .mosaic{--h:clamp(140px,21svh,190px)}
+  .mark{top:14px}
+  .float{top:calc(50% + 34px)}
+  .card.white{padding:22px 22px 20px}
+  .white p{margin-top:10px;font-size:15px}
+  .card.dark{padding:18px 14px 14px}
+  .field{padding:11px 11px 11px 16px;border-radius:20px}
+  .field b{font-size:17px}
+  .go{width:40px;height:40px}
+  .piece{border-radius:26px}
+  .piece-in,.piece.flip .piece-in{grid-template-columns:1fr;gap:18px;padding:26px 20px}
+  .piece.flip .copy{order:0}
+  .piece h2{font-size:clamp(36px,11vw,50px)}
+  .spec div{grid-template-columns:84px 1fr;gap:12px}
+  .art{min-height:180px}
+  .char,.p2 .char{height:clamp(170px,42vw,230px)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.js .piece,.js .piece .char{opacity:1!important;translate:none!important;scale:1!important}.piece-in{transform:none!important}}
+</style>
+</head>
+<body>
+
+<main>
+  <section class="stage" id="top">
+    <div class="mosaic" aria-hidden="true">
+      <div class="row"><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.95"><img src="assets/lucy/nap.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.95"><img src="assets/lucy/nap.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.95"><img src="assets/lucy/nap.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div></div>
+      <div class="row"><div class="tile m" style="--bg:#d9e5d3;--w:0.9"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.8"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.95"><img src="assets/lucy/shy.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.9"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.9"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.8"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.95"><img src="assets/lucy/shy.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.9"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.9"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.8"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.95"><img src="assets/lucy/shy.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.9"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div></div>
+      <div class="row"><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.8"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.95"><img src="assets/lucy/thumbs.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.8"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.9"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.8"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.95"><img src="assets/lucy/thumbs.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.8"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.9"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.8"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.95"><img src="assets/lucy/thumbs.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.8"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.9"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div></div>
+      <div class="row"><div class="tile m" style="--bg:#e4dcef;--w:0.9"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.8"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.95"><img src="assets/lucy/excited.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.8"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.9"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.9"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.8"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.95"><img src="assets/lucy/excited.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.8"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.9"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.9"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.8"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.95"><img src="assets/lucy/excited.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.8"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.9"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div></div>
+      <div class="row"><div class="tile m" style="--bg:#f3ecdc;--w:0.9"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.8"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.95"><img src="assets/lucy/nap.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.8"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.9"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.9"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.8"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.95"><img src="assets/lucy/nap.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.8"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.9"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.9"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.8"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.95"><img src="assets/lucy/nap.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.8"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.9"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div></div>
+      <div class="row"><div class="tile m" style="--bg:#b9dcc6;--w:0.9"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.8"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.95"><img src="assets/lucy/shy.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.8"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.9"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.8"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.95"><img src="assets/lucy/shy.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.8"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.9"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.8"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.95"><img src="assets/lucy/shy.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.8"><img src="assets/lucy/angry.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/love.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:1"><img src="assets/lucy/sit.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.85"><img src="assets/lucy/cheer.webp" alt=""></div></div>
+      <div class="row"><div class="tile m" style="--bg:#f7d9cc;--w:0.9"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.95"><img src="assets/lucy/thumbs.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.8"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.9"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.9"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.95"><img src="assets/lucy/thumbs.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.8"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.9"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.9"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.95"><img src="assets/lucy/thumbs.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:0.8"><img src="assets/lucy/happy.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.9"><img src="assets/lucy/sad.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:1"><img src="assets/lucy/wave.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.85"><img src="assets/lucy/jump.webp" alt=""></div></div>
+      <div class="row"><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.95"><img src="assets/lucy/excited.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.95"><img src="assets/lucy/excited.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:0.9"><img src="assets/lucy/surprised.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.8"><img src="assets/lucy/confused.webp" alt=""></div><div class="tile m" style="--bg:#e4dcef;--w:1"><img src="assets/lucy/point.webp" alt=""></div><div class="tile m" style="--bg:#d9e5d3;--w:0.85"><img src="assets/lucy/tablet.webp" alt=""></div><div class="tile m" style="--bg:#f7d9cc;--w:0.95"><img src="assets/lucy/excited.webp" alt=""></div><div class="tile m" style="--bg:#f3ecdc;--w:0.8"><img src="assets/lucy/ponder.webp" alt=""></div><div class="tile m" style="--bg:#1c4430;--w:0.9"><img src="assets/lucy/thinking.webp" alt=""></div><div class="tile m" style="--bg:#efbf55;--w:1"><img src="assets/lucy/front.webp" alt=""></div><div class="tile m" style="--bg:#b9dcc6;--w:0.85"><img src="assets/lucy/run.webp" alt=""></div></div>
+    </div>
+
+    <a class="mark" href="#top"><img src="assets/icon.png" alt="" width="38" height="38">Locy</a>
+
+    <div class="float" id="get">
+      <div class="card white">
+        <h1>Lock in with Locy.</h1>
+        <p>Study without the distractions.</p>
+        <p class="ar" lang="ar">لوسي .. تطبيق المذاكرة</p>
+      </div>
+      <div class="card dark">
+        <h2>Get Locy</h2>
+        <p class="note">Get it on your PC.</p>
+        <a class="field" href="https://apps.microsoft.com/detail/9nsn0nkt333x?hl=en-US&amp;gl=EG" target="_blank" rel="noopener" aria-label="Download Locy for Windows">
+          <span><b>On PC</b><small>It runs on your computer. Offline after setup.</small></span>
+          <span class="go"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="piece p1" id="ask" aria-labelledby="h-ask">
+    <div class="piece-in">
+      <div class="copy">
+        <h2 id="h-ask">Ask the book.</h2>
+        <p class="lead">Add your PDF, ask a question, and get the answer with the page it came from. Open that page and check.</p>
+        <dl class="spec">
+          <div><dt>Pages</dt><dd>Answers point to their page, like p. 386.</dd></div>
+          <div><dt>Key idea</dt><dd>A short summary at the top of each answer.</dd></div>
+          <div><dt>Practice</dt><dd>"Quiz me on this" turns an answer into questions.</dd></div>
+        </dl>
+      </div>
+      <div class="art">
+        <img class="char" src="assets/lucy/sit.webp" width="414" height="522" loading="lazy" decoding="async" alt="Locy sitting">
+      </div>
+    </div>
+  </section>
+
+  <section class="piece p2 flip" id="local" aria-labelledby="h-local">
+    <div class="piece-in">
+      <div class="copy">
+        <h2 id="h-local">It runs on your PC.</h2>
+        <p class="lead">On Windows, Locy reads your book, searches it and writes answers on your computer, and works offline once set up.</p>
+        <dl class="spec">
+          <div><dt>On PC</dt><dd>Local, normally. Your book is read and answered on your computer. Cloud is there if you switch it on.</dd></div>
+          <div><dt>Security</dt><dd>In cloud mode only your question and the passages behind it are sent, never the whole book.</dd></div>
+        </dl>
+      </div>
+      <div class="art">
+        <img class="char" src="assets/lucy/tablet.webp" width="272" height="450" loading="lazy" decoding="async" alt="Locy holding a tablet">
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="links"><span>© 2026 ABALAYLA</span><span class="links-nav"><a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=mynewbuisnuse@gmail.com&amp;su=Locy%20Support" target="_blank" rel="noopener">Support</a><a href="privacy.html">Privacy</a></span></div>
+  <div class="giant" aria-hidden="true">Locy</div>
+</footer>
+
+<script>
+(function(){
+  var pieces=Array.prototype.slice.call(document.querySelectorAll('.piece'));
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!('IntersectionObserver' in window)||reduce){pieces.forEach(function(p){p.classList.add('in')});return}
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12,rootMargin:'0px 0px -8% 0px'});
+  pieces.forEach(function(p){io.observe(p)});
+  var ticking=false;
+  function update(){
+    ticking=false;
+    var vh=window.innerHeight||1;
+    for(var i=0;i<pieces.length;i++){
+      var p=pieces[i],r=p.getBoundingClientRect();
+      if(r.bottom<-40||r.top>vh+40){p.style.removeProperty('--drift');continue}
+      var off=(r.top+r.height/2-vh/2)/vh;
+      var d=Math.max(-1,Math.min(1,off));
+      p.style.setProperty('--drift',(-d*18).toFixed(1)+'px');
+      if(!p.classList.contains('in')&&r.top<vh*0.92)p.classList.add('in');
+    }
+  }
+  function onScroll(){if(!ticking){ticking=true;requestAnimationFrame(update)}}
+  window.addEventListener('scroll',onScroll,{passive:true});
+  window.addEventListener('resize',onScroll);
+  update();
+})();
+</script>
+</body>
+</html>

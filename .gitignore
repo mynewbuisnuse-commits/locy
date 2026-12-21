@@ -1,0 +1,82 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+electron/agent-dist/
+pack/
+pack-android/
+out/
+*.msix
+*.msixbundle
+*.appx
+*.appxupload
+*.apk
+!download site/downloads/*.apk
+*.aab
+*.exe
+*.blockmap
+
+# local artifacts and logs
+logs/
+*.log
+build/*.log
+build/*logcat*
+build/a07-shot.png
+build/MISSION-LOG.md
+.tmp-run2/
+shots/
+debug.log
+
+# vendored binaries and model weights (fetched by scripts/fetch-llama.mjs)
+vendor/
+
+# android
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+android/app/src/main/assets/www/
+android/keystore.properties
+android/*.jks
+android/*.keystore
+
+# dotnet build output
+server/**/bin/
+server/**/obj/
+server/.fly/
+local ai for mobile/**/bin/
+local ai for mobile/**/obj/
+
+# secrets and machine-specific build identity
+build/store-identity.local.json
+build/*.pfx
+build/*.cer
+build/electron-builder.store.json
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# cloud chat key
+.env
+.env.*
+
+# model weights and runtime data (hosted on Hugging Face)
+models/
+bundled-models/
+training-models/
+downloads/
+app-data/
+*.gguf
+*.safetensors
+*.onnx
+site.zip
+locy-source.zip
+
+# internal archive and build artifacts served by the site
+archive/
+site/download/*.asar
