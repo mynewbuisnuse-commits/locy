@@ -32,13 +32,76 @@ function stripExerciseBlocks(text: string): string {
 
 export function looksLikeExercisePage(text: string): boolean {
   const value = String(text || '')
-  const options = new Set([...value.matchAll(/(?:^|\s)([a-dأبجد])[.)]\s+/gi)].map((hit) => hit[1].toLowerCase()))
+  const options = new Set([...value.matchAll(/(?:^|\s)[(]?([a-dأبجد])[.)]\s+/gi)].map((hit) => hit[1].toLowerCase()))
   if (options.size >= 3) return true
-  const instructions = /\b(choose the correct|put\s*\(?t\)?\s*(?:or|\/)\s*\(?f|true\s*(?:or|\/)\s*false|complete the sentences?|match each|correct the (?:false|wrong)|find the mistake|answer the following|exercises?)\b/i.test(value)
+  const instructions = /\b(choose the correct|put\s*\(?t\)?\s*(?:or|\/)\s*\(?f|true\s*(?:or|\/)\s*false|complete the sentences?|match each|correct the (?:false|wrong)|find the mistake|answer the following|what are the consequences|give reasons? for|compare between|write what indicates|test on lesson|exercises?)\b/i.test(value)
     || /(اختر\s*(?:الإجابة|الاجابة)|صح\s*أم\s*خطأ|صح\s*أم\s*خطا|أكمل\s*(?:الفراغات|الجمل|ما\s*يلي)|صوّ?ب\s*(?:الخطأ|الجمل)|تدريبات|ضع\s*(?:علامة|√))/.test(value)
   const blanks = (value.match(/\.{4,}|…{2,}/g) || []).length
   const numberedLines = value.split(/\n+/).filter((line) => /^\s*(?:\d{1,3}[.)]|\(\d{1,3}\))\s+/.test(line)).length
-  return instructions && (blanks >= 2 || options.size >= 2 || numberedLines >= 3)
+  return (instructions && (blanks >= 2 || options.size >= 2 || numberedLines >= 2))
+    || (options.size >= 2 && numberedLines >= 3)
+}
+
+// A unit opener / front-matter page lists learning outcomes, terminology, objectives
+// or skills - it names topics without teaching them. Feeding it to a model produces
+// invented "facts" cited to the opener page, so it is skipped before reading.
+export function looksLikeFrontMatterPage(text: string): boolean {
+  const value = String(text || '')
+  let score = 0
+  if (/\blearning outcomes?\b/i.test(value)) score += 2
+  if (/\blesson terminology\b/i.test(value)) score += 2
+  if (/\bglossary\b/i.test(value)) score += 2
+  if (/\bby the end of (?:this|the) (?:unit|lesson|chapter)\b/i.test(value)) score += 1
+  if (/\blesson objectives?\b/i.test(value)) score += 1
+  if (/\bincluded skills\b|\bskills, values and issues\b/i.test(value)) score += 1
+  if (/\bcross[- ]cutting concepts?\b/i.test(value)) score += 1
+  return score >= 2
+}
+
+// A cover or printed contents page lists the units and "page N" for each lesson without
+// teaching any of them. A weak model turns that list into an invented mini-summary of
+// topics it never read, so it is skipped like exercise pages.
+export function looksLikeTableOfContentsPage(text: string): boolean {
+  const value = String(text || '')
+  const pageRefs = (value.match(/\bpage\s+\d+\b/gi) || []).length + (value.match(/\.{3,}\s*\d+/g) || []).length
+  const lessonLines = (value.match(/^\s*(?:unit|lesson|chapter)\s+\d+\b/gim) || []).length
+  if (pageRefs >= 3 && lessonLines >= 2) return true
+  const cover = /\b(?:units?\s+\d+\s*(?:to|–|-|—)\s*\d+|study notes|revision notes|your notes)\b/i.test(value)
+  return cover && pageRefs >= 2 && lessonLines >= 1
+}
+
+const PROMPT_ECHO = /(?:Teach the subject of these pages directly|The pages to teach now:|Use ONLY facts from these pages|Already taught - do not repeat|Start directly with the first idea on these pages|Write short paragraphs, \*\*bold\*\* key terms|This is part \d+ of \d+|Write revision notes that teach these pages|Do not copy the pages\. Do not mention the student|Request: [^\n]*\n\nWrite short paragraphs)/i
+
+// True when a reply copies the given pages (long verbatim runs) or echoes our prompt
+// instructions instead of teaching. Small models sometimes fall into autocomplete mode
+// on noisy pages; the caller then regenerates page by page.
+export function looksLikeEchoedPages(reply: string, sourceText: string): boolean {
+  const value = String(reply || '').trim()
+  if (!value) return false
+  if (PROMPT_ECHO.test(value)) return true
+  const normalise = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const source = normalise(sourceText)
+  if (source.length < 200) return false
+  const units = value.split(/\n+|(?<=[.!?])\s+/).map(normalise).filter((unit) => unit.length >= 35)
+  if (units.length < 2) return false
+  let total = 0
+  let copied = 0
+  for (const unit of units) {
+    total += unit.length
+    if (source.includes(unit)) copied += unit.length
+  }
+  return total > 0 && copied / total >= 0.45
+}
+
+// Replies that start with an orphan citation fragment ("17). ...") or repeat the
+// fragment ("18). 18). 18).") are damage from the model restarting with old notes.
+// Regenerate those page by page instead of showing them to the student.
+export function looksBrokenStudyText(reply: string): boolean {
+  const value = String(reply || '').trim()
+  if (!value) return false
+  if (/^\s*\d{1,3}\)\.(?:\s|$)/.test(value)) return true
+  if (/(?:^|\n)\s*\d{1,3}\)\.\s+\d{1,3}\)\./.test(value)) return true
+  return false
 }
 
 function tidyNumbers(text: string): string {
@@ -47,6 +110,60 @@ function tidyNumbers(text: string): string {
   out = out.replace(/\b(TL;DR:?\s*){2,}/gi, 'TL;DR: ')
   out = out.replace(/return\s+([A-Za-z_]\w*)\s*=\s*/g, 'return ')
   return out
+}
+
+const TEMPLATE_LABEL = /^(?:\*\*)?\s*(formulas?|laws?|key ideas?|key points?|key terms?|key takeaways?|definitions?|formulas? and definitions|important|in summary|summary(?:\s+of\s+pages?[^*:\n]*)?|overview|recap|tl;?dr|flashcards?|flash cards|quiz)\s*:?\s*(?:\*\*)?\s*:?\s*$/i
+const TEMPLATE_INLINE = /^(\s*(?:>\s*)?)(?:\*\*)?\s*(formulas?|laws?|key ideas?|key points?|key terms?|definitions?|key takeaways?)\s*(?::\s*(?:\*\*)?|(?:\*\*)?\s*:)\s*/i
+const CITATION_HEADING = /^(?:\*\*)?\s*(citations?|references?|sources?)\s*:?\s*(?:\*\*)?\s*:?\s*$/i
+// Weak local models like to open a page reply with "Here are my revision notes for
+// that page:". It is pure narration, not book content, so it is cut before the text.
+const META_NOTES_PREFIX = /^\s*here (?:are|is)\s+(?:my\s+|the\s+|some\s+|a\s+)?(?:short\s+|quick\s+)?(?:(?:revision|study)\s+notes\b[^:\n]{0,60}?|notes\b[^:\n]{0,60}?|summary of (?:that|this|the) pages?\b[^:\n]{0,30}?)(?::|\.(?=\s+[A-Z]|$))\s*/i
+const RANGE_PREFIX = /^\(\s*pp?\.?\s*\d+\s*[-–—]\s*\d+\s*\)\s*/i
+const BOOK_META_PREFIX = /^(?:the|these) (?:book|pages?) covers\b[^\n]*?[.!?](?:\s*here (?:is|are)[^:\n]*:\s*)?/i
+const HERE_EXPLANATION = /^here (?:is|are) the (?:explanation|notes|summary|answer)\s*:\s*/i
+
+export function stripTemplateLabels(text: string): string {
+  const out: string[] = []
+  let droppingCards = false
+  let droppingCitations = false
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (/^(?:\*\*)?\s*(flashcards?|flash cards)\s*(?:\*\*)?\s*:?$/i.test(trimmed)) {
+      droppingCards = true
+      droppingCitations = false
+      continue
+    }
+    if (CITATION_HEADING.test(trimmed)) {
+      droppingCitations = true
+      droppingCards = false
+      continue
+    }
+    if (droppingCards) {
+      if (/^>/.test(trimmed)) continue
+      droppingCards = false
+    }
+    if (droppingCitations) {
+      if (!trimmed) { droppingCitations = false; continue }
+      if (/^(?:[-*•]|\d+[.)])\s+/.test(trimmed) || /^\(?pp?\.?\s*\d/i.test(trimmed)) continue
+      droppingCitations = false
+    }
+    if (/^(?:\*\*)?\s*tl;?dr\s*(?:\*\*)?\s*:/i.test(trimmed)) continue
+    if (/^\(\s*\d{1,3}(?:\.\s*\d{1,3})?\s*\)\s*$/.test(trimmed)) continue
+    if (TEMPLATE_LABEL.test(trimmed)) continue
+    let cleaned = line.replace(TEMPLATE_INLINE, '$1')
+      .replace(RANGE_PREFIX, '')
+      .replace(BOOK_META_PREFIX, '')
+      .replace(HERE_EXPLANATION, '')
+      .replace(META_NOTES_PREFIX, '')
+      .replace(/\*\*\s*(?:summary(?:\s+of\s+[^*\n:]*?)?|in summary|overview|key points?|key takeaways?|formulas?(?: and definitions)?|definitions?|citations?|references?)\s*:?\s*\*\*/gi, '')
+      .replace(/\bthe student (?:is |was )?(?:asked|asking|wants|wanting|needs|revising|summarizing|requested)\b[^\n]*?[.!?](?=[*_'"”’)\]]*(?:\s|$))/gi, '')
+      .replace(/\bthe book is\s+["“][^"”\n]+["”][^.!?\n]*[.!?]?/gi, '')
+      .replace(/\bthis is part \d+ of \d+[^\n]*?[.!?](?=[*_'"”’)\]]*(?:\s|$))/gi, '')
+    cleaned = cleaned.replace(/[ \t]{2,}/g, ' ').trimEnd()
+    if (!cleaned.trim()) continue
+    out.push(cleaned)
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 export function cleanStudyText(text: string): string {
@@ -139,11 +256,10 @@ export function fixArithmetic(text: string): string {
 
 export function closeTruncatedCitations(text: string): string {
   return String(text)
-    .replace(/\(\s*(?:pp?\.?|pages?\.?)\s*\)/gi, '')
-    .replace(/\((\s*)(pp?\.?|pages?\.?)(\s*)(?=\d|[^\d\s])/gi, (match, _sp1, _prefix, _sp2, offset: number, whole: string) => {
-      const after = whole[offset + match.length] || ''
-      return /\d/.test(after) ? match : ''
-    })
+    // The model sometimes writes "(Page 6)" or "(Pages 6-7)"; normalise it, don't eat it.
+    .replace(/\(\s*pages?\s+(\d{1,4})(?:\s*[-–—]\s*(\d{1,4}))?\s*\)/gi, (_match, start, end) => `(p. ${start}${end ? `–${end}` : ''})`)
+    .replace(/\(\s*(?:pp?\.?|pages?)\s*\)/gi, '')
+    .replace(/\(\s*(?:pp?\.?|pages?)\s*$/gi, '')
 }
 
 function dissolveSingleRowTables(text: string): string {

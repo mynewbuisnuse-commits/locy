@@ -16,10 +16,10 @@ import {
 } from './types'
 import { buildBookMap } from './map'
 import { parseBookOrChat, parseFollowUpVote, parseLessonChoice, parseLocate, parseMenuChoice, parseNext, parsePurpose, parseUnitScope, parseWholeBook, parseYesNo } from './parse'
-import { BOOK_OR_CHAT_SYSTEM, LESSON_PICK_SYSTEM, LOCATE_SYSTEM, MENU_SYSTEM, POSITIONAL_SYSTEM, PURPOSE_SYSTEM, UNIT_SCOPE_SYSTEM, WHOLE_BOOK_SYSTEM, bookOrChatPrompt, lessonPickPrompt, lookupPrompt, menuOptions, menuPrompt, positionalPrompt, purposePrompt, planPrompt, unitScopePrompt, wherePrompt, quizPrompt, solvePrompt, studyPartPrompt, toolsPrompt, wholeBookPrompt } from './prompts'
+import { BOOK_OR_CHAT_SYSTEM, LESSON_PICK_SYSTEM, LOCATE_SYSTEM, MENU_SYSTEM, POSITIONAL_SYSTEM, PURPOSE_SYSTEM, UNIT_SCOPE_SYSTEM, WHOLE_BOOK_SYSTEM, bookOrChatPrompt, lessonPickPrompt, lookupPrompt, menuOptions, menuPrompt, positionalPrompt, purposePrompt, planPrompt, singlePagePrompt, unitScopePrompt, wherePrompt, quizPrompt, solvePrompt, studyPagesPrompt, studyPartPrompt, toolsPrompt, wholeBookPrompt } from './prompts'
 import { loadRange, CancelledError } from './read'
 import { continueIfTruncated, writeAnswer } from './write'
-import { numberIn, kindIn, firstSentence, looksLikeExercisePage, cleanStudyText, fixArithmetic, closeTruncatedCitations, stripInvalidCitations, dedupeSentences, clip, majority, isShortFollowUp, briefHistory, notThere, noReadable, build } from './text'
+import { numberIn, kindIn, firstSentence, looksLikeExercisePage, looksLikeFrontMatterPage, looksLikeTableOfContentsPage, looksLikeEchoedPages, looksBrokenStudyText, cleanStudyText, stripTemplateLabels, fixArithmetic, closeTruncatedCitations, stripInvalidCitations, dedupeSentences, clip, majority, isShortFollowUp, briefHistory, notThere, noReadable, build } from './text'
 import { renderNotes } from './writer'
 
 type Thought = ThinkResult
@@ -117,19 +117,18 @@ async function runTurnCore(
   }
   const simple = Boolean(deps.simpleLocal)
   const ctxTokens = Number(turn.contextTokens) || 0
-  const effPageChars = simple
-    ? Math.min(limits.pageChars, 1200)
-    : ctxTokens > 0 && ctxTokens <= 2048
-      ? Math.min(limits.pageChars, 900)
-      : ctxTokens > 0 && ctxTokens <= 4096
-        ? Math.min(limits.pageChars, 1400)
-        : limits.pageChars
+  // Local models read the same pages as cloud: only the context window decides how much of a
+  // page fits. The old local-only clamp (1200 chars / 2 pages) starved them of book content.
+  const effPageChars = ctxTokens > 0 && ctxTokens <= 2048
+    ? Math.min(limits.pageChars, 900)
+    : ctxTokens > 0 && ctxTokens <= 4096
+      ? Math.min(limits.pageChars, 1400)
+      : limits.pageChars
   const ctx: Context = {
     call, deps,
     limits: {
       ...limits,
       pageChars: effPageChars,
-      readBatch: simple ? Math.min(limits.readBatch, 2) : limits.readBatch,
     },
     calls: () => modelCalls,
     stage: 'turn',
@@ -211,21 +210,19 @@ async function runTurnCore(
   deps.emit({ type: 'plan', phase: 'planning', message: `Purpose: ${intent} (${purposeVotes}/${purposes.length} votes) — ask: "${turn.message.replace(/\s+/g, ' ').trim().slice(0, 60)}"` })
 
   let plan = ''
-  if (!simple) {
-    ctx.stage = 'plan'
-    try {
-      plan = String(
-        await call({
-          system: 'You are Locy, planning how you will answer from a student\'s book.',
-          user: planPrompt(turn, intent, map),
-          maxTokens: 80,
-          temperature: 0.2,
-        }) || '',
-      ).trim()
-    } catch (error) {
-      if (deps.isCancelled()) throw error
-      plan = ''
-    }
+  ctx.stage = 'plan'
+  try {
+    plan = String(
+      await call({
+        system: 'You are Locy, planning how you will answer from a student\'s book.',
+        user: planPrompt(turn, intent, map),
+        maxTokens: 80,
+        temperature: 0.2,
+      }) || '',
+    ).trim()
+  } catch (error) {
+    if (deps.isCancelled()) throw error
+    plan = ''
   }
 
   const thought: Thought = { intent, wants: turn.message, where: '', plan, notInBook: false }
@@ -306,11 +303,9 @@ async function runTurnCore(
       located = extractionWindow
     }
   } else if (extractionWindow) {
-    located = simple
-      ? extractionWindow
-      : ((positionalPart === 'unit' && !isLessonLevel(extractionWindow))
-        ? ((await verifyMenuPick(turn, extractionWindow, ctx, map)) ? extractionWindow : null)
-        : extractionWindow)
+    located = (positionalPart === 'unit' && !isLessonLevel(extractionWindow))
+      ? ((await verifyMenuPick(turn, extractionWindow, ctx, map)) ? extractionWindow : null)
+      : extractionWindow
   } else if (planWin) {
     const planNeedsVerify = positionalPart === 'none' || positionalPart === null
     located = planNeedsVerify
@@ -319,7 +314,14 @@ async function runTurnCore(
   }
   if (!located && simple && !wantsContinue && !followUp && !namedPages
     && (map.ranges.length > 0 || (source.embeddings?.length || 0) > 0)) {
-    if (map.ranges.length > 0 && (await voteWholeBook(turn, map, ctx)) === 'whole') {
+    // A named school subject ("physics laws", "chemistry", "biology") already points at
+    // the unit whose contents describe it. Try that before asking whether the student
+    // means the whole book; otherwise "all physics laws" walked chemistry and biology too.
+    if (map.ranges.length > 0 && SUBJECT_SYNONYMS.some((group) => group.triggers.some((trigger) => turn.message.toLowerCase().includes(trigger)))) {
+      const subjectWindow = labelSearchWindow(turn.message, map)
+      if (subjectWindow) located = subjectWindow
+    }
+    if (!located && map.ranges.length > 0 && (await voteWholeBook(turn, map, ctx)) === 'whole') {
       located = { start: 1, end: source.pageCount, title: '', label: 'the whole book' }
     }
     if (!located) {
@@ -338,13 +340,34 @@ async function runTurnCore(
       }
     }
   }
+  if (located && !namedPages && !wantsContinue && !followUp && map.ranges.length) {
+    const subjectWindow = labelSearchWindow(turn.message, map)
+    if (subjectWindow) {
+      const ask = searchTokens(turn.message)
+      const hasSubjectTrigger = SUBJECT_SYNONYMS.some((group) => group.triggers.some((t) => ask.has(t) || turn.message.toLowerCase().includes(t)))
+      const hasOrdinal = /(?:lesson|unit|chapter|first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th|\b[1-6]\b|\u062F\u0631\u0633|\u0648\u062D\u062F\u0629|\u0627\u0644\u0623\u0648\u0644|\u0627\u0644\u062B\u0627\u0646\u064A|\u0627\u0644\u062B\u0627\u0644\u062B|\u0627\u0644\u0631\u0627\u0628\u0639|\u0627\u0644\u062E\u0627\u0645\u0633|\u0627\u0644\u0633\u0627\u062F\u0633|\u0627\u0644\u0623\u062E\u064A\u0631)/iu.test(turn.message)
+      const topOf = (win: Window) => {
+        const r = rangeOf(win) || map.ranges.find((range) => range.startPage <= win.start && range.endPage >= win.end)
+        if (!r) return null
+        return map.ranges.filter((range) => range.level !== 1 && range.startPage <= r.startPage && range.endPage >= r.endPage)
+          .sort((a, b) => (a.endPage - a.startPage) - (b.endPage - b.startPage))[0] || (r.level !== 1 ? r : null)
+      }
+      const locTop = topOf(located)
+      const subTop = topOf(subjectWindow)
+      const broadAsk = /\b(all|every|whole|entire)\b|كل|جميع|عام/iu.test(turn.message)
+      if (hasSubjectTrigger && !hasOrdinal && locTop && subTop && (locTop.startPage !== subTop.startPage || locTop.endPage !== subTop.endPage)) {
+        located = broadAsk ? rangeWindow(subTop) : subjectWindow
+        deps.emit({ type: 'plan', phase: 'planning', message: `Matched subject to ${subTop.title || subjectWindow.title} (pp. ${subTop.startPage}-${subTop.endPage})` })
+      }
+    }
+  }
   if (located) {
     window = located
     menuDone = true
     positionalDone = true
     const wr = rangeOf(located)
     if (wr && wr.level === 1) narrowedToLesson = true
-    deps.emit({ type: 'plan', phase: 'planning', message: `Locy understood: ${located.title ? `${located.title} (pp. ${located.start}–${located.end})` : located.label}` })
+    deps.emit({ type: 'plan', phase: 'planning', message: `Locy understood: ${located.title ? `${located.title} (pp. ${located.start}-${located.end})` : located.label}` })
   }
   if (!positionalDone && !wantsContinue && !followUp && !namedPages && map.ranges.length) {
     const menu = await chooseFromMenu(turn, map, ctx)
@@ -452,7 +475,7 @@ async function runTurnCore(
       }
       if (located.kind === 'window') { window = located.window; chainNeedsVerify = Boolean(located.needsVerify) }
 
-      if (!simple && window && window.title) {
+      if (window && window.title) {
         const locatedWindow = window
         const topLevel = map.ranges.some((range) => (range.level ?? 0) !== 1
           && range.startPage === locatedWindow.start && range.endPage === locatedWindow.end)
@@ -1197,7 +1220,9 @@ async function chooseFromMenu(
     && map.ranges.filter((range) => range.level !== 1).every((range) => isBarePartTitle(range.title))
   const positionalMenu = asksChapterPosition(turn.message)
     || /الوحدة\s*(الاخيرة|الأخيرة|الأولى|الاولى|الثانية|التانية|الثالثة|التالتة|الرابعة)|اخر\s+درس|آخر\s+درس/.test(String(turn.message || ''))
-  const voteTemps = bareBookMenu || positionalMenu ? [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0] : [0.2, 0.4, 0.6, 0.8, 1.0]
+  const voteTemps = bareBookMenu || positionalMenu
+    ? [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+    : [0.2, 0.4, 0.6, 0.8, 1.0]
   for (let i = 0; i < voteTemps.length; i += 1) {
     let raw = ''
     try {
@@ -1517,7 +1542,11 @@ async function studyWindow(
 ): Promise<TurnResult> {
   const { call, deps, limits } = ctx
   const span = spanOf(window)
-  const partPages = Math.max(1, Math.min(12, limits.readBatch * 4, Math.max(2, limits.readBatch, Math.ceil(span / 36))))
+  // Keep each part small enough that a local model can finish every page it is given.
+  // 8 pages x ~1750 chars stays inside an 8K context and gives each page more of its text
+  // (the old 12-page cap clipped every page of a long book to ~1270 chars). The local model
+  // gets 5 pages: every real 5-page simple prompt finished, while 8-page parts ran long.
+  const partPages = Math.max(1, Math.min(deps.simpleLocal ? 5 : 8, limits.readBatch * 4, Math.max(2, limits.readBatch, Math.ceil(span / 36))))
   const totalParts = Math.ceil(span / partPages)
   const charsPerPage = Math.min(limits.pageChars, Math.max(700, Math.floor(14000 / partPages)))
   const fileTitle = window.title ? `${source.name} — ${window.title}` : source.name
@@ -1538,7 +1567,11 @@ async function studyWindow(
 
   const startedAt = deps.now?.() ?? Date.now()
   const baseDeadline = limits.deadlineMs ?? 3600000
-  const deadlineMs = Math.min(14400000, Math.max(baseDeadline, totalParts * 90000))
+  // A local model is slower per token than cloud, so cutting it off after 90s per part
+  // is what made whole-book runs stop half-way. Give local parts a realistic budget.
+  const perPartMs = deps.simpleLocal ? 600000 : 90000
+  const deadlineCap = deps.simpleLocal ? 43200000 : 14400000
+  const deadlineMs = Math.min(deadlineCap, Math.max(baseDeadline, totalParts * perPartMs))
   const concurrency = deps.simpleLocal ? 2 : 3
 
   type PartPlan = { part: number; batchStart: number; batchEnd: number }
@@ -1568,37 +1601,107 @@ async function studyWindow(
           : `pp. ${pages[0].pageNumber}–${pages[pages.length - 1].pageNumber}`
       if (!pages.length) return { ...plan, label, pages, short, text: '', skipped: false, skipReason: '', failed: false }
 
-      const pagesText = pages.map((page) => {
-        const warning = looksLikeExercisePage(page.text)
-          ? '[EXERCISE PAGE — summarize it in one line; never teach these statements as facts, some are deliberately false.]\n'
-          : ''
-        return `[p. ${page.pageNumber}]\n${warning}${clip(page.text, charsPerPage)}`
-      }).join('\n\n')
-      const request = {
-        system: 'You are Locy (لوسي), revising a book part by part in one connected explanation. You teach only from the pages you are given, in order, continuing exactly where the text so far stopped — never restarting, never mentioning the process.',
-        user: studyPartPrompt({
-          book: source.name, student: turn.message, plan: thought.plan || thought.wants,
-          windowTitle: window.title || window.label, carry: carryText, pagesText, label, part, parts: totalParts,
-          covered,
-        }),
-        maxTokens: Math.min(1200, Math.max(450, Math.round(pagesText.length / 3))),
-        temperature: 0.25,
+      // Exercise / question pages, cover/contents pages and unit-opener pages (learning
+      // outcomes, terminology, objectives) are skipped before the model ever reads them:
+      // they are not notes material, they used to eat a slow local model's context and
+      // time, and the list-only pages make a model invent "facts" it never read.
+      const teachable = pages.filter((page) => {
+        const raw = String(page.text || '').trim()
+        if (raw.length < 80) return true
+        return !looksLikeExercisePage(raw) && !looksLikeFrontMatterPage(raw) && !looksLikeTableOfContentsPage(raw)
+      })
+      if (!teachable.length) {
+        return { ...plan, label, pages, short, text: '', skipped: true, skipReason: 'exercise pages', failed: false }
       }
+      pages = teachable
+
+      const pagesText = pages.map((page) => `[p. ${page.pageNumber}]\n${clip(page.text, charsPerPage)}`).join('\n\n')
+      // A local model cannot juggle "notes so far" plus "already taught" plus new pages: it
+      // repeats the old text, and the duplicate cleaner then leaves broken fragments. Give it
+      // only the pages and the job. Cloud keeps the connected-explanation prompt.
+      const request = deps.simpleLocal
+        ? {
+            system: 'You are Locy, writing revision notes from book pages. Teach the pages in your own words.',
+            user: studyPagesPrompt({ book: source.name, student: turn.message, pagesText, label }),
+            maxTokens: Math.min(1200, Math.max(450, Math.round(pagesText.length / 2))),
+            temperature: 0.25,
+          }
+        : {
+            system: 'You are Locy (لوسي), revising a book part by part in one connected explanation. You teach only from the pages you are given, in order, continuing exactly where the text so far stopped - never restarting, never mentioning the process.',
+            user: studyPartPrompt({
+              book: source.name, student: turn.message, plan: thought.plan || thought.wants,
+              windowTitle: window.title || window.label, carry: carryText, pagesText, label, part, parts: totalParts,
+              covered, local: Boolean(deps.simpleLocal),
+            }),
+            // Give a dense part enough room to finish its list: the old /3 estimate stopped
+            // part 2 of 2 right in the middle of the properties list at 1027 tokens.
+            maxTokens: Math.min(1200, Math.max(450, Math.round(pagesText.length / 2))),
+            temperature: 0.25,
+          }
       let text = String(await call(request) ?? '').trim()
       if (!text && !deps.isCancelled()) {
         text = String(await call({ ...request, user: `${request.user}\n\nWrite only the teaching text for these pages now.` }) ?? '').trim()
       }
       if (deps.isCancelled()) throw new CancelledError()
-      const skipMatch = text ? /^(\*\*)?skip(\*\*)?\.?(?:\s*[:\-–—]\s*(.+))?$/i.exec(text.trim().split('\n')[0].trim()) : null
+      const skipPattern = /^(\*\*)?skip(\*\*)?\.?(?:\s*[:\-–—]\s*(.+))?$/i
+      const skipMatch = text ? skipPattern.exec(text.trim().split('\n')[0].trim()) : null
       if (skipMatch) {
         return { ...plan, label, pages, short, text, skipped: true, skipReason: String(skipMatch[3] || '').trim().slice(0, 120), failed: false }
       }
-      if (text && !deps.isCancelled()) {
+
+      // When a batched reply copies the pages verbatim (or echoes the prompt) or collapses
+      // to a broken fragment, ask again one page at a time with the simplest possible
+      // prompt. A weak local model handles one page far better than five noisy ones.
+      const generatePageByPage = async (): Promise<string> => {
+        const pieces: string[] = []
+        for (const page of pages) {
+          if (deps.isCancelled()) throw new CancelledError()
+          const pageRequest = {
+            system: 'You are Locy, writing revision notes from one book page. Teach the page in your own words.',
+            user: singlePagePrompt({ book: source.name, pageNumber: page.pageNumber, text: clip(page.text, Math.min(charsPerPage, 2400)) }),
+            maxTokens: 900,
+            temperature: 0.35,
+          }
+          let piece = String(await call(pageRequest) ?? '').trim()
+          if (!piece) continue
+          if (skipPattern.test(piece.trim().split('\n')[0].trim())) continue
+          if (looksLikeEchoedPages(piece, page.text)) continue
+          const expectChars = page.text.length >= 1400 ? 220 : 0
+          piece = String(await continueIfTruncated(
+            { complete: async (next) => String(await call(next) ?? ''), isCancelled: deps.isCancelled },
+            pageRequest,
+            piece,
+            { expectChars, maxRounds: 1 },
+          ) ?? piece)
+          if (looksLikeEchoedPages(piece, page.text)) continue
+          if (piece.replace(/[\s*#>`-]+/g, '').length < 20) continue
+          pieces.push(piece.trim())
+        }
+        return pieces.join('\n\n')
+      }
+      const brokenFragment = (value: string) => value.trim().length < 400 && /\((?:pp?\.?)\s*[\d–—,\s-]*$/i.test(value.trim())
+      let needsRepair = Boolean(text) && (looksLikeEchoedPages(text, pagesText) || looksBrokenStudyText(text))
+
+      if (text && !needsRepair && !deps.isCancelled()) {
+        // Only when the model was given a real amount of book text: a thin answer for a full
+        // batch of pages means it quietly gave up early.
+        const expectChars = deps.simpleLocal && pagesText.length >= 3000
+          ? Math.max(300, Math.min(1400, Math.round(pagesText.length * 0.08)))
+          : 0
         text = String(await continueIfTruncated(
           { complete: async (next) => String(await call(next) ?? ''), isCancelled: deps.isCancelled },
           request,
           text,
+          { expectChars },
         ) ?? text)
+        needsRepair = looksLikeEchoedPages(text, pagesText) || brokenFragment(text) || looksBrokenStudyText(text)
+      }
+      if (needsRepair && !deps.isCancelled()) {
+        deps.emit({ type: 'plan', phase: 'planning', message: `Part ${part} of ${totalParts}: rewriting page by page` })
+        text = await generatePageByPage()
+        if (!text) {
+          return { ...plan, label, pages, short, text: '', skipped: true, skipReason: 'could not write these pages', failed: false }
+        }
       }
       return { ...plan, label, pages, short, text, skipped: false, skipReason: '', failed: false }
     } catch (error) {
@@ -1627,6 +1730,7 @@ async function studyWindow(
     let text = dedupeSentences(cleanStudyText(outcome.text), seenSentences, seenTokenSets)
     pages.forEach((page) => read.add(page.pageNumber))
     text = stripInvalidCitations(closeTruncatedCitations(fixArithmetic(text)), read)
+    if (deps.simpleLocal) text = stripTemplateLabels(text)
     if (!text) {
       partial = true
       deps.emit({ type: 'plan', phase: 'planning', message: `Part ${part} of ${totalParts} (pp. ${batchStart}-${batchEnd}) skipped — nothing teachable` })
@@ -1672,7 +1776,7 @@ async function studyWindow(
     })
   }
 
-  if (!partial && sections.length >= 2) {
+  if (!partial && sections.length >= 2 && !ctx.deps.simpleLocal) {
     ctx.stage = 'tldr'
     try {
       const tldr = String(await call({
@@ -1777,11 +1881,15 @@ async function explainFromPages(
   ctx.deps.emit({ type: 'write', phase: 'writing', message: 'Writing the answer', processed: 0, total: 1 })
   ctx.stage = 'answer'
   const rawText = await writeAnswer(
-    { book: source.name, student: turn.message, pagesText, history: briefHistory(turn), section },
+    { book: source.name, student: turn.message, pagesText, history: briefHistory(turn), section, local: Boolean(ctx.deps.simpleLocal) },
     { complete: ctx.call, isCancelled: ctx.deps.isCancelled },
   )
   let text = stripInvalidCitations(closeTruncatedCitations(fixArithmetic(rawText)), new Set(pages.map((page) => page.pageNumber)))
-  if (!text.trim()) text = noReadable(source)
+  if (ctx.deps.simpleLocal) text = stripTemplateLabels(text)
+  if (!text.trim()) {
+    const range = pages.length === 1 ? `p. ${pages[0].pageNumber}` : `pp. ${pages[0].pageNumber}–${pages[pages.length - 1].pageNumber}`
+    text = `I read ${range} of "${source.name}" but the model returned an empty answer. Try asking again.`
+  }
   if (text && !/\((?:pp?\.?|pages?)\s*\d/i.test(text)) {
     text += `\n\nSources: ${pages.slice(0, 10).map((page) => `p. ${page.pageNumber}`).join(', ')}`
   }

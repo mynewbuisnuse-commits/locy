@@ -5,6 +5,7 @@ import { buildBookMap } from '@/harness/map'
 import { buildStructure } from '@/harness/structure'
 import { parseBookOrChat, parseFollowUpVote, parseLessonChoice, parseMenuChoice, parseNext, parsePurpose, parseLocate, parseScope, parseUnitScope, parseWholeBook, parseYesNo } from '@/harness/parse'
 import { renderNotes } from '@/harness/writer'
+import { closeTruncatedCitations, stripTemplateLabels, looksLikeFrontMatterPage, looksLikeExercisePage } from '@/harness/text'
 import { BOOK_OR_CHAT_SYSTEM, LESSON_PICK_SYSTEM, WHOLE_BOOK_SYSTEM, wherePrompt } from '@/harness/prompts'
 import type { BookMap, BookPage, BookSource, Complete, HarnessLimits, StudentTurn } from '@/harness/types'
 
@@ -116,7 +117,7 @@ describe('the model picks the purpose', () => {
       ...bookAs('study', 'Read pp. 1-6.'),
       { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
       { when: /TL;DR recap/i, says: 'Series adds voltages; parallel keeps one cell.' },
-      { when: /revising a book part by part in one connected/i, says: (user) => /part 2 of/i.test(user) ? 'Second part text teaches more.' : 'First part text.\n\n(Note: this meta note must not survive into the file.)' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: (user) => /part 2 of/i.test(user) ? 'Second part text teaches more.' : 'First part text.\n\n(Note: this meta note must not survive into the file.)' },
     ])
     const result = await runTurn(turn('revise the unit'), source, deps(model.complete, pagesOf(20), { emit: (event: { type: string; text?: string; page?: number }) => { events.push(event) } }), limits)
     expect(events.some((event) => event.type === 'write' && event.text?.includes('First part text.') && event.page === 1)).toBe(true)
@@ -136,7 +137,7 @@ describe('the model picks the purpose', () => {
       ...bookAs('study', 'Read pp. 1-6.'),
       { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
       {
-        when: /revising a book part by part in one connected/i,
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
         says: (user) => /part 2 of/i.test(user)
           ? 'Alpha sentence one is here today. Beta new sentence follows after.'
           : 'Alpha sentence one is here today. Let me continue with the next idea here now.\n\nThe student asked for explanations of Unit 2. The explanation so far ends with: nothing yet.\n\nMore teaching follows here now.',
@@ -157,7 +158,7 @@ describe('the model picks the purpose', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
       { when: /TL;DR recap/i, says: 'TL;DR TL;DR The model predicts grades from hours.' },
       {
-        when: /revising a book part by part in one connected/i,
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
         says: (user) => /part 2 of/i.test(user)
           ? 'The function returns y = w * x + b for any input value given.'
           : 'The model equation is y = w * x + b here. 114). The worked example follows now clearly.',
@@ -175,7 +176,7 @@ describe('the model picks the purpose', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
       { when: /TL;DR recap/i, says: 'Games can harm or help.' },
       {
-        when: /revising a book part by part in one connected/i,
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
         says: (user) => /part 2 of/i.test(user)
           ? 'Second part teaches dangers here.'
           : 'In the equation y = w * x + b, what does x represent? a. The predicted grade b. The amount of change c. The number of study hours d. The constant value\n\nReal teaching continues here now.',
@@ -193,7 +194,7 @@ describe('the model picks the purpose', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
       { when: /TL;DR recap/i, says: 'Cells add in series.' },
       {
-        when: /revising a book part by part in one connected/i,
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
         says: (user) => /part 2 of/i.test(user)
           ? 'Second part keeps the numbers right here now.'
           : 'If x = 3 then y = 10 * 3 + 40 = 25 for the grade. The sum 5 + 8 = 13 is right. Patterns (p. The next idea follows on.',
@@ -212,7 +213,7 @@ describe('the model picks the purpose', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
       { when: /TL;DR recap/i, says: 'Cells in series add; in parallel they stay.' },
       {
-        when: /revising a book part by part in one connected/i,
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
         says: (user) => /part 2 of/i.test(user)
           ? 'To measure current, the ammeter is connected in series with the circuit. Batteries store chemical energy for later use.'
           : 'The ammeter is connected in series with the circuit to measure current.\n\nAspect\tSeries\tParallel\nTotal EMF\tSum of cells\tOne cell\nConnection\tPlus to minus\tAll plus together\n\n158).',
@@ -255,6 +256,32 @@ describe('the model picks the purpose', () => {
     const map = await buildBookMap(lessonSource, deps(async () => '', pages), limits)
     expect(map.ranges.some((range) => range.title.includes('Electronic Games') && range.startPage === 12)).toBe(true)
     expect(map.ranges.some((range) => range.title === 'Unit 2')).toBe(true)
+  })
+
+  it('a course-map page with no declared contents page becomes the TOC, not unit 1', async () => {
+    const courseMap = [
+      'UNIT 1 · Chemical Reactions',
+      'Lesson 1 · Types of Chemical Reactions page 2',
+      'Lesson 2 · Combustion and Pollution page 8',
+      'Lesson 3 · Smoking and Its Hazards page 11',
+      'UNIT 2 · Electricity and Magnetism',
+      'Lesson 1 · Electric Current page 13',
+      'Lesson 2 · Electric Circuits page 16',
+    ].join('\n')
+    const mapSource: BookSource = {
+      id: 'course-map', name: 'Science Book', pageCount: 18, contentsPage: null,
+      tocRanges: [
+        { title: 'UNIT 1 · Chemical Reactions', startPage: 1, endPage: 1, level: 0, label: 'Course Map & Unit Index' },
+        { title: 'UNIT 1', startPage: 2, endPage: 12, level: 0 },
+        { title: 'UNIT 2', startPage: 13, endPage: 18, level: 0 },
+      ],
+    }
+    const pages = pagesOf(18, (n) => n === 1 ? courseMap : `Content of page ${n}. This page teaches topic ${n} in enough detail to be readable text.`)
+    const map = await buildBookMap(mapSource, deps(async () => '', pages), limits)
+    expect(map.ranges.some((range) => range.startPage === 1)).toBe(false)
+    expect(map.ranges.find((range) => range.startPage === 2 && range.level === 1))
+      .toMatchObject({ startPage: 2, endPage: 7, title: 'Types of Chemical Reactions' })
+    expect(positionalWindow(map, { part: 'lesson', unit: '1', item: '1' })).toMatchObject({ start: 2, end: 7 })
   })
 
   it('cloud-prep labels survive into the map the runtime searches', async () => {
@@ -318,7 +345,7 @@ describe('the model picks the purpose', () => {
     expect(labelSearchWindow('اشرحلي درس السحر', map)).toBeNull()
   })
 
-  it('simple-local mode skips the plan call and still answers from located pages', async () => {
+  it('simple-local mode gets the same plan call as cloud and still answers from located pages', async () => {
     const model = brain([
       ...bookAs('explain'),
       { when: /Which (section|unit) above do they mean/i, says: 'PAGES 5-6' },
@@ -327,7 +354,7 @@ describe('the model picks the purpose', () => {
     const result = await runTurn(
       turn('explain current'), source, deps(model.complete, pagesOf(20), { simpleLocal: true }), limits,
     )
-    expect(model.prompts.some((prompt) => /planning how you will answer/i.test(prompt))).toBe(false)
+    expect(model.prompts.some((prompt) => /planning how you will answer/i.test(prompt))).toBe(true)
     expect(result.pages.length).toBeGreaterThan(0)
     expect(result.text).toContain('closed circuit')
   })
@@ -374,7 +401,7 @@ describe('the model picks the purpose', () => {
       ...bookAs('study', 'Read and explain Unit 2.', 'unit'),
       { when: /extract a position reference/i, says: '{"part":"unit","unit":"2","item":"none","title":"none"}' },
       { when: /TL;DR recap/i, says: 'Unit 2 recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'Unit 2 teaching text.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Unit 2 teaching text.' },
     ])
     const result = await runTurn(
       turn('so explain whole unit 2'), unitSource,
@@ -402,7 +429,7 @@ describe('the model picks the purpose', () => {
       ...bookAs('study', 'Read and explain Unit 2.', 'unit'),
       { when: /extract a position reference/i, says: '{"part":"unit","unit":"2","item":"none","title":"none"}' },
       { when: /TL;DR recap/i, says: 'Electricity recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'Electricity teaching text.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Electricity teaching text.' },
     ])
     const result = await runTurn(
       turn('explain unit 2'), unitSource,
@@ -471,7 +498,7 @@ describe('the model picks the purpose', () => {
       const s = `${request.system}\n${request.user}`
       if (/exactly one word: chat/i.test(s)) return 'book'
       if (/kind of help/i.test(s)) return 'summarize'
-      if (/revising a book part by part/i.test(s)) return 'Physics laws teaching text.'
+      if (/revising a book part by part|writing revision notes from book pages/i.test(s)) return 'Physics laws teaching text.'
       if (/TL;DR recap/i.test(s)) return 'Physics recap.'
       if (/answering a student from their book/i.test(s)) return 'Physics teaching (p. 242).'
       return 'book'
@@ -565,7 +592,7 @@ describe('the model picks the purpose', () => {
     const model = brain([
       ...bookAs('summarize'),
       { when: /extract a position reference/i, says: '{"part":"lesson","unit":"1","item":"1","title":"Lesson 1: Current"}' },
-      { when: /revising a book part by part/i, says: (user: string) => user.includes('[p. 11]') ? 'SKIP: pure exercises' : 'Current teaching text here.' },
+      { when: /revising a book part by part|writing revision notes from book pages/i, says: (user: string) => user.includes('[p. 11]') ? 'SKIP: pure exercises' : 'Current teaching text here.' },
       { when: /TL;DR recap/i, says: 'Current recap here.' },
     ])
     const events: string[] = []
@@ -593,7 +620,7 @@ describe('the model picks the purpose', () => {
     const model = brain([
       ...bookAs('study', 'Continue Unit 2.'),
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 2 — Electricity and Magnetism' },
-      { when: /revising a book part by part in one connected/i, says: 'Continued teaching text.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Continued teaching text.' },
     ])
     const result = await runTurn(
       turn('continue', { history: [{ role: 'user', content: 'explain unit 2' }], lastCitedPages: [111, 115, 120] }),
@@ -743,7 +770,7 @@ describe('a lookup ask gets one brief answer', () => {
     expect(result.pages.length).toBeGreaterThan(0)
     expect(result.pages.every((page) => page >= 111 && page <= 244)).toBe(true)
     expect(result.sections).toEqual([])
-    expect(model.prompts.some((prompt) => /revising a book part by part/i.test(prompt))).toBe(false)
+    expect(model.prompts.some((prompt) => /revising a book part by part|writing revision notes from book pages/i.test(prompt))).toBe(false)
     expect(model.prompts.some((prompt) => /exam-style questions/i.test(prompt))).toBe(false)
   })
 
@@ -864,7 +891,7 @@ describe('study answer quality guards', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 1 — Current' },
       { when: /choose what a student means inside one unit/i, says: 'LESSON: Unit 1 — Current' },
       {
-        when: /revising a book part by part in one connected/i,
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
         says: (user: string) => (/part 2 of/i.test(user)
           ? `${repeated} A voltmeter is connected in parallel to measure potential difference.`
           : `${repeated} Cells in series: 1.5 V + 1.5 V + 1.5 V = 9 V. Work $ W = 240 text J $.`),
@@ -889,7 +916,7 @@ describe('study answer quality guards', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 1 — Current' },
       { when: /choose what a student means inside one unit/i, says: 'LESSON: Unit 1 — Current' },
       {
-        when: /revising a book part by part in one connected/i,
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
         says: (user: string) => (/part 2 of/i.test(user) ? part2 : part1),
       },
     ])
@@ -916,7 +943,7 @@ describe('study parts run concurrently', () => {
     let inflight = 0
     let peak = 0
     const complete: Complete = async (request) => {
-      if (/revising a book part by part in one connected/i.test(request.system)) {
+      if (/revising a book part by part in one connected|writing revision notes from book pages/i.test(request.system)) {
         inflight += 1
         peak = Math.max(peak, inflight)
         await sleep(15)
@@ -935,7 +962,7 @@ describe('study parts run concurrently', () => {
     const scripted = scriptedStudy()
     const writes: string[] = []
     const complete: Complete = async (request) => {
-      if (/revising a book part by part in one connected/i.test(request.system)) {
+      if (/revising a book part by part in one connected|writing revision notes from book pages/i.test(request.system)) {
         const part = partOf(request.user)
         await sleep(part === 1 ? 25 : 5)
         return `Teaching for part ${part} is unique and ordered.`
@@ -960,7 +987,7 @@ describe('study parts run concurrently', () => {
   it('a failing part does not cancel its siblings', async () => {
     const scripted = scriptedStudy()
     const complete: Complete = async (request) => {
-      if (/revising a book part by part in one connected/i.test(request.system)) {
+      if (/revising a book part by part in one connected|writing revision notes from book pages/i.test(request.system)) {
         const part = partOf(request.user)
         await sleep(5)
         if (part === 2) throw new Error('the cloud refused this part')
@@ -980,7 +1007,7 @@ describe('study parts run concurrently', () => {
     let inflight = 0
     let peak = 0
     const complete: Complete = async (request) => {
-      if (/revising a book part by part in one connected/i.test(request.system)) {
+      if (/revising a book part by part in one connected|writing revision notes from book pages/i.test(request.system)) {
         inflight += 1
         peak = Math.max(peak, inflight)
         await sleep(10)
@@ -993,6 +1020,293 @@ describe('study parts run concurrently', () => {
     expect(peak).toBe(2)
     expect(peak).toBeLessThan(3)
   })
+
+  it('simpleLocal gets the same answer budget as cloud for study parts and direct answers', async () => {
+    const longPages = pagesOf(20, (n) => `Page ${n} teaches topic ${n}. ${'This sentence explains the idea in detail. '.repeat(60)}`)
+    const partBudgets: number[] = []
+    const answerBudgets: number[] = []
+    const scriptedStudy = brain([
+      ...bookAs('study', 'Read pp. 1-12.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-12' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Teaching for these pages is unique and clear.' },
+    ])
+    const studyComplete: Complete = async (request) => {
+      if (/revising a book part by part in one connected|writing revision notes from book pages/i.test(request.system)) partBudgets.push(Number(request.maxTokens || 0))
+      return scriptedStudy.complete(request)
+    }
+    await runTurn(turn('revise the unit'), source, deps(studyComplete, longPages, { simpleLocal: true }), { ...limits, pageChars: 2000 })
+    expect(partBudgets.length).toBeGreaterThan(0)
+    expect(Math.max(...partBudgets)).toBe(1200)
+
+    const scriptedAnswer = brain([
+      ...bookAs('explain'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 5-6' },
+      { when: /answering a student from their book/i, says: 'Current flows through a closed loop (p. 5).' },
+    ])
+    const answerComplete: Complete = async (request) => {
+      if (/answering a student from their book/i.test(request.system)) answerBudgets.push(Number(request.maxTokens || 0))
+      return scriptedAnswer.complete(request)
+    }
+    await runTurn(turn('explain current'), source, deps(answerComplete, longPages, { simpleLocal: true }), limits)
+    expect(answerBudgets).toEqual([1400])
+  })
+
+  it('simpleLocal skips pure exercise pages without asking the model to read them', async () => {
+    const exercise = (n: number) => `Page ${n}. Choose the correct answer: a. one b. two c. three d. four. More text so the page is readable.`
+    const pages = pagesOf(6, (n) => n <= 3 ? exercise(n) : `Page ${n} teaches the theory clearly in enough detail to be readable.`)
+    const partPrompts: string[] = []
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-6.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Teaching for the theory pages only.' },
+    ])
+    const complete: Complete = async (request) => {
+      if (/revising a book part by part in one connected|writing revision notes from book pages/i.test(request.system)) partPrompts.push(request.user)
+      return scripted.complete(request)
+    }
+    const result = await runTurn(turn('revise the unit'), source, deps(complete, pages, { simpleLocal: true }), limits)
+    expect(partPrompts.length).toBe(1)
+    expect(partPrompts[0]).toContain('[p. 4]')
+    expect(partPrompts[0]).not.toContain('[p. 1]')
+    expect(result.text).toContain('Teaching for the theory pages only.')
+  })
+
+  it('simpleLocal whole-book runs are not cut off by the cloud per-part deadline', async () => {
+    let now = 0
+    const manyPages = { ...source, pageCount: 27 }
+    const partPrompts: string[] = []
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-27.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-27' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: (user) => `Teaching for pages from ${/Pages? ([\d\-–]+) from/.exec(user)?.[1] || 'x'} is unique and clear.` },
+    ])
+    const complete: Complete = async (request) => {
+      if (/revising a book part by part in one connected|writing revision notes from book pages/i.test(request.system)) {
+        partPrompts.push(request.user)
+        const reply = await scripted.complete(request)
+        if (/Pages 1[-–]3 from/.test(request.user)) now += 65 * 60 * 1000
+        return reply
+      }
+      return scripted.complete(request)
+    }
+    const result = await runTurn(
+      turn('revise the unit'), manyPages,
+      deps(complete, pagesOf(27), { simpleLocal: true, now: () => now }),
+      { ...limits, maxPages: 40 },
+    )
+    // Old local deadline: max(1h, 9 * 90s) = 1h, so 65 minutes in stopped the run after part 2.
+    expect(result.text).not.toContain('Stopped at part')
+    expect(partPrompts.some((prompt) => /Pages 7[-–]9 from/.test(prompt))).toBe(true)
+    expect(result.sections.length).toBe(9)
+  })
+
+  it('simpleLocal keeps teaching when a part answer is clean but far too short for its pages', async () => {
+    const longPages = pagesOf(6, (n) => `Page ${n} teaches topic ${n}. ${'This sentence explains the idea in detail. '.repeat(40)}`)
+    const partPrompts: string[] = []
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-6.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
+      {
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
+        says: (user) => {
+          partPrompts.push(user)
+          if (/You stopped early/i.test(user)) return 'Voltage is the push that moves charge around the circuit (p. 2). Resistance opposes that flow (p. 3).'
+          return 'Electric current is the flow of charge (p. 1).'
+        },
+      },
+    ])
+    const result = await runTurn(turn('revise the unit'), source, deps(scripted.complete, longPages, { simpleLocal: true }), { ...limits, pageChars: 1600 })
+    expect(partPrompts.some((prompt) => /You stopped early/i.test(prompt))).toBe(true)
+    expect(result.text).toContain('Electric current is the flow of charge')
+    expect(result.text).toContain('Voltage is the push that moves charge')
+  })
+
+  it('does not continue a part whose answer ends with a page citation', async () => {
+    const longPages = pagesOf(3, (n) => `Page ${n} teaches topic ${n}. ${'This sentence explains the idea in detail. '.repeat(50)}`)
+    const partPrompts: string[] = []
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-3.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-3' },
+      {
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
+        says: (user) => {
+          partPrompts.push(user)
+          return `Electric current is the flow of electric charge through a conductor when a potential difference is applied across it, and metals conduct because they contain free electrons that move under that push (p. 1). Conditions: an electric source and a closed circuit so charge flows along a continuous path (p. 2). Current intensity is the charge passing a cross-section each second, measured in amperes (p. 3).`
+        },
+      },
+    ])
+    const result = await runTurn(turn('revise the unit'), source, deps(scripted.complete, longPages, { simpleLocal: true }), { ...limits, pageChars: 1600 })
+    expect(partPrompts.some((prompt) => /You stopped early/i.test(prompt))).toBe(false)
+    expect(partPrompts.some((prompt) => /Continue the answer EXACTLY/i.test(prompt))).toBe(false)
+    expect(result.text).toContain('measured in amperes (p. 3).')
+  })
+
+  it('simpleLocal skips unit-opener and terminology pages before reading', async () => {
+    const pages = pagesOf(6, (n) => n === 1
+      ? `Learning Outcomes By the end of this unit, students will: 1. Explain how motors work. 2. Compare circuits. ${'More wording here. '.repeat(8)}`
+      : n === 2
+        ? `Lesson Terminology - Free electrons. - Electric current. Included Skills: Practical. ${'More wording here. '.repeat(8)}`
+        : `Page ${n} teaches electric current clearly in enough detail to be readable.`)
+    const partPrompts: string[] = []
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-6.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: (user) => { partPrompts.push(user); return `Teaching for part ${/part (\d+)/.exec(user)?.[1] || '1'} is clear (p. 3).` } },
+    ])
+    const result = await runTurn(turn('revise the unit'), source, deps(scripted.complete, pages, { simpleLocal: true }), limits)
+    expect(partPrompts.length).toBeGreaterThan(0)
+    expect(partPrompts.every((prompt) => !prompt.includes('[p. 1]') && !prompt.includes('[p. 2]'))).toBe(true)
+    expect(result.text).toContain('Teaching for part')
+  })
+
+  it('detects exercise pages and unit openers from real OCR-shaped text', () => {
+    const exercise = 'Third 7? Test on Lesson Three om\nChoose the correct answer:\n(1) The main reason for the difficulty of quitting smoking is the ............. substance.\n@ tar (b) ash (c) nicotine d) lead\nWhat are the consequences of each of the following:\n(1) An increased percentage of nicotine in the blood.'
+    expect(looksLikeExercisePage(exercise)).toBe(true)
+    expect(looksLikeFrontMatterPage('Lesson One\nLesson Two\nLearning Outcomes By the end of this unit, students will\n1. Collect data about electric circuits.')).toBe(true)
+    expect(looksLikeFrontMatterPage('Lesson Terminology\n- Free electrons.\n- Electric current.\nIncluded Skills, Values and Issues:\n- Skills: Practical')).toBe(true)
+    expect(looksLikeFrontMatterPage('The simple electric circuit consists of components: a cell is a source of electric current.')).toBe(false)
+  })
+
+  it('stripTemplateLabels removes summary headers, student meta lines, labels and citation lists', () => {
+    const cleaned = stripTemplateLabels([
+      '**Summary of pages 110–116** The student is asked to summarize the content on pages 110–116 of the book *Prep3 Main bbok_1.pdf*. Page 115 compares a bicycle chain to a circuit (p. 115).',
+      '',
+      '**Key points:**',
+      '- Current needs a closed circuit (p. 116).',
+      '',
+      '**Formulas and definitions:**',
+      'The current is I = Q / t (p. 116).',
+      '',
+      '**Citations:**',
+      '- p. 115: analogy',
+      '- p. 116: conditions',
+      '',
+      '**Formula:** I = Q / t',
+    ].join('\n'))
+    expect(cleaned).not.toMatch(/Summary of pages|student is asked|Key points|Formulas and definitions|Citations|p\. 115: analogy|Formula:/)
+    expect(cleaned).toContain('Page 115 compares a bicycle chain to a circuit (p. 115).')
+    expect(cleaned).toContain('Current needs a closed circuit (p. 116).')
+    expect(cleaned).toContain('The current is I = Q / t (p. 116).')
+    expect(cleaned).toContain('I = Q / t')
+    expect(stripTemplateLabels('Here are my revision notes for that page: A carrier hides the trait (p. 30).')).toBe('A carrier hides the trait (p. 30).')
+    expect(stripTemplateLabels('Here are revision notes for p. 28:\nTraits pass through genes (p. 28).')).toBe('Traits pass through genes (p. 28).')
+    expect(stripTemplateLabels('(pp. 6–10) The book covers chemical reactions and combustion. Here is the explanation:\n**Types of reactions**\nBonds break and form (p. 6).'))
+      .toBe('**Types of reactions**\nBonds break and form (p. 6).')
+    expect(stripTemplateLabels('**Summary of Key Points:**\nTrait one (p. 36).\n\n(18)\n(30)')).toBe('Trait one (p. 36).')
+    expect(closeTruncatedCitations('Text (Page 6) and (Pages 7-8) and (p. 9) and (pp.)'))
+      .toBe('Text (p. 6) and (p. 7–8) and (p. 9) and ')
+  })
+
+  it('simpleLocal study prompt is plain pages: no carry, already-taught list or part framing', async () => {
+    const partPrompts: string[] = []
+    let parts = 0
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-6.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-6' },
+      {
+        when: /writing revision notes from book pages/i,
+        says: (user) => {
+          partPrompts.push(user)
+          parts += 1
+          return `Page set ${parts} teaches a unique idea about circuits in detail (p. ${parts === 1 ? 1 : 4}).`
+        },
+      },
+    ])
+    await runTurn(turn('revise the unit'), source, deps(scripted.complete, pagesOf(6), { simpleLocal: true }), limits)
+    expect(partPrompts.length).toBe(2)
+    expect(partPrompts.every((prompt) => /Write revision notes that teach these pages/.test(prompt))).toBe(true)
+    expect(partPrompts.join('\n')).not.toMatch(/Already taught|notes so far|This is part|Continue directly|The pages to teach now/)
+    expect(partPrompts[0]).toContain('[p. 1]')
+    expect(partPrompts[1]).toContain('[p. 4]')
+    expect(partPrompts[1]).not.toContain('[p. 1]')
+  })
+
+  it('simpleLocal rewrites page by page when a reply starts with an orphan citation fragment', async () => {
+    const pages = pagesOf(3, (n) => `Page ${n} teaches electric current in enough detail. ${'More explanation text here. '.repeat(8)}`)
+    const pagePrompts: string[] = []
+    let groupCalls = 0
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-3.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-3' },
+      {
+        when: /writing revision notes from book pages/i,
+        says: () => {
+          groupCalls += 1
+          return `17). Resistance is the opposition to current flow in a conductor. ${'More teaching words so this looks like a long paragraph of notes. '.repeat(8)}(p. 1).`
+        },
+      },
+      { when: /one book page/i, says: (user) => { pagePrompts.push(user); return `Page teaching in own words (p. ${/Page (\d+) from/.exec(user)?.[1] || '1'}).` } },
+    ])
+    const result = await runTurn(turn('revise the unit'), source, deps(scripted.complete, pages, { simpleLocal: true }), limits)
+    expect(groupCalls).toBe(1)
+    expect(pagePrompts.length).toBe(3)
+    expect(result.text).toContain('Page teaching in own words')
+    expect(result.text).not.toContain('17). Resistance')
+  })
+
+  it('simpleLocal skips a cover / contents page before reading', async () => {
+    const toc = 'Prep 3 Science\nUnits 1 to 4 · short, simple study notes\nUNIT 1 · Chemical Reactions\nLesson 1 · Types of Chemical Reactions page 2\nLesson 2 · Combustion and Pollution page 8\nUNIT 2 · Electricity and Magnetism\nLesson 1 · Electric Current page 13\nLesson 2 · Electric Circuits page 16'
+    const pages = pagesOf(4, (n) => n === 1 ? toc : `Page ${n} teaches electric current clearly in enough detail to be readable.`)
+    const partPrompts: string[] = []
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-4.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-4' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: (user) => { partPrompts.push(user); return `Teaching for part ${/part (\d+)/.exec(user)?.[1] || '1'} is clear (p. 2).` } },
+    ])
+    await runTurn(turn('revise the unit'), source, deps(scripted.complete, pages, { simpleLocal: true }), limits)
+    expect(partPrompts.length).toBeGreaterThan(0)
+    expect(partPrompts.every((prompt) => !prompt.includes('[p. 1]'))).toBe(true)
+  })
+
+  it('simpleLocal rewrites page by page when a batched reply copies the pages', async () => {
+    const sheet = (n: number) => `PAGE ${n} SHEET\nConcept ${n} is described here on the student sheet with enough words to look like teaching content.\nKey detail ${n} follows on this page with more words so the line is long.`
+    const pages = pagesOf(3, sheet)
+    const pagePrompts: string[] = []
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-4.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-4' },
+      {
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
+        says: (user) => {
+          const start = user.indexOf('[p. 1]')
+          return user.slice(start).split('\n\n').slice(0, 3).join('\n\n')
+        },
+      },
+      {
+        when: /one book page/i,
+        says: (user) => {
+          pagePrompts.push(user)
+          const n = /Page (\d+) from/.exec(user)?.[1] || '1'
+          return `Concept ${n} is taught in your own words with a clear explanation of what it means (p. ${n}).`
+        },
+      },
+    ])
+    const result = await runTurn(turn('revise the unit'), source, deps(scripted.complete, pages, { simpleLocal: true }), limits)
+    expect(pagePrompts.length).toBe(3)
+    expect(result.text).toContain('is taught in your own words')
+    expect(result.text).not.toContain('PAGE 1 SHEET')
+  })
+
+  it('simpleLocal rewrites page by page when a reply collapses to a broken fragment', async () => {
+    const pages = pagesOf(3, (n) => `Page ${n} teaches electric current in enough detail. ${'More explanation text here. '.repeat(6)}`)
+    let calls = 0
+    const scripted = brain([
+      ...bookAs('study', 'Read pp. 1-3.'),
+      { when: /Which (section|unit) above do they mean/i, says: 'PAGES 1-3' },
+      {
+        when: /revising a book part by part in one connected|writing revision notes from book pages/i,
+        says: () => {
+          calls += 1
+          return 'Chemical Reactions\n\nIn a reaction, bonds break and new ones form. (p. '
+        },
+      },
+      { when: /one book page/i, says: (user) => `Page teaching in own words (p. ${/Page (\d+) from/.exec(user)?.[1] || '1'}).` },
+    ])
+    const result = await runTurn(turn('revise the unit'), source, deps(scripted.complete, pages, { simpleLocal: true }), limits)
+    expect(calls).toBeGreaterThanOrEqual(1)
+    expect(result.text).toContain('Page teaching in own words')
+    expect(result.text).not.toContain('In a reaction, bonds break')
+  })
 })
 
 describe('a named unit in a big book', () => {
@@ -1004,7 +1318,7 @@ describe('a named unit in a big book', () => {
       { title: 'Unit 3 — Variation of Traits', startPage: 245, endPage: 250, level: 0 },
     ],
   }
-  const partRule = { when: /revising a book part by part in one connected/i, says: (user: string) => (/part 2 of/i.test(user) ? 'More electricity teaching.' : 'Electricity and magnetism teaching.') }
+  const partRule = { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: (user: string) => (/part 2 of/i.test(user) ? 'More electricity teaching.' : 'Electricity and magnetism teaching.') }
 
   it('"explain unittt 2 plzzz" — model understands, contents resolve to pp. 111–244, walked whole', async () => {
     const model = brain([
@@ -1061,7 +1375,7 @@ describe('a named unit in a big book', () => {
       ...bookAs('study', 'Read and explain.', 'book'),
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Prediction Using an Artificial Intelligence Model' },
       { when: /TL;DR recap/i, says: 'Whole book recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'Book teaching text here.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Book teaching text here.' },
     ])
     const result = await runTurn(
       turn('ممكن تشرحلي الكتاب ده لان عليا امتحانات وعايز ملخص للمادة دي', {
@@ -1079,7 +1393,7 @@ describe('a named unit in a big book', () => {
       ...bookAs('explain', 'Explain the whole subject for exams.', 'book'),
       { when: /Which (section|unit) above do they mean/i, says: 'LESSON 100' },
       { when: /TL;DR recap/i, says: 'Whole book recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'Book teaching text here.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Book teaching text here.' },
     ])
     const result = await runTurn(
       turn('ممكن تشرحلي الكتاب ده لان عليا امتحانات وعايز ملخص للمادة دي'),
@@ -1103,7 +1417,7 @@ describe('a named unit in a big book', () => {
       ...bookAs('study', 'Read and explain.', 'unit'),
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Prediction Using an Artificial Intelligence Model' },
       { when: /TL;DR recap/i, says: 'Whole unit recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'Unit teaching text here.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'Unit teaching text here.' },
     ])
     const result = await runTurn(
       turn('explain each unit and make full revision for this material'),
@@ -1128,7 +1442,7 @@ describe('a named unit in a big book', () => {
       ...bookAs('study', 'Read the games lesson.', 'lesson'),
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Cyber Awareness and Dangerous Electronic Games' },
       { when: /TL;DR recap/i, says: 'The games lesson recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'This lesson teaches its own topic.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This lesson teaches its own topic.' },
     ])
     const result = await runTurn(
       turn('اشرحلي الدرس اللي بيتكلم عن ال video games'),
@@ -1158,7 +1472,7 @@ describe('a named unit in a big book', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 2 — Physics' },
       { when: /choose what a student means inside one unit/i, says: 'LESSON: Lesson 1: Forces and Motion' },
       { when: /TL;DR recap/i, says: 'Forces change motion.' },
-      { when: /revising a book part by part in one connected/i, says: 'This lesson teaches forces and motion.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This lesson teaches forces and motion.' },
     ])
     const result = await runTurn(
       turn('اشرحلي اول درس يتكلم عن الفيزياء'),
@@ -1201,7 +1515,7 @@ describe('a named unit in a big book', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 2 — Physics' },
       { when: /choose what a student means inside one unit/i, says: 'WHOLE' },
       { when: /TL;DR recap/i, says: 'The unit covers forces and energy.' },
-      { when: /revising a book part by part in one connected/i, says: 'This part teaches the unit.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This part teaches the unit.' },
     ])
     const result = await runTurn(
       turn('اشرحلي الوحدة التانية'),
@@ -1231,7 +1545,7 @@ describe('a named unit in a big book', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 1 — Chemical Reactions' },
       { when: /choose what a student means inside one unit/i, says: 'LESSON: Lesson 1: Types of Chemical Reactions' },
       { when: /TL;DR recap/i, says: 'Reactions have types.' },
-      { when: /revising a book part by part in one connected/i, says: 'This lesson teaches reaction types.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This lesson teaches reaction types.' },
     ])
     const result = await runTurn(
       turn('اشرحلي اول درس في الوحدة الاولى'),
@@ -1263,7 +1577,7 @@ describe('a named unit in a big book', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 2 — Electricity and Magnetism' },
       { when: /choose what a student means inside one unit/i, says: 'WHOLE' },
       { when: /TL;DR recap/i, says: 'Electricity and magnetism basics.' },
-      { when: /revising a book part by part in one connected/i, says: 'This unit teaches electricity and magnetism.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This unit teaches electricity and magnetism.' },
     ])
     const result = await runTurn(
       turn('اشرحلي وحدة الفيزياء'),
@@ -1291,7 +1605,7 @@ describe('a named unit in a big book', () => {
       ...bookAs('explain', 'Read gently.', 'lesson'),
       { when: /ID only/, says: pick },
       { when: /TL;DR recap/i, says: 'Recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'This part teaches its topic.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This part teaches its topic.' },
     ])
     const unit = await runTurn(turn('اشرحلي وحدة الفيزياء'), menuSource, deps(menuBrain('2').complete, menuPages), limits)
     expect(Math.min(...unit.pages)).toBe(14)
@@ -1327,7 +1641,7 @@ describe('a named unit in a big book', () => {
       ...bookAs('explain', 'Read gently.', 'lesson'),
       { when: /ID only/, says: '{"id": "2.1"}' },
       { when: /TL;DR recap/i, says: 'Recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'This part teaches its topic.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This part teaches its topic.' },
     ])
     const result = await runTurn(turn('اشرحلي اول درس في الوحدة التانية'), menuSource, deps(model.complete, menuPages), limits)
     expect(Math.min(...result.pages)).toBe(14)
@@ -1353,7 +1667,7 @@ describe('a named unit in a big book', () => {
       { when: /Which (section|unit) above do they mean/i, says: 'SECTION: Unit 2 — Electricity and Magnetism' },
       { when: /choose what a student means inside one unit/i, says: 'WHOLE' },
       { when: /TL;DR recap/i, says: 'Recap.' },
-      { when: /revising a book part by part in one connected/i, says: 'This part teaches its topic.' },
+      { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: 'This part teaches its topic.' },
     ])
     const result = await runTurn(
       turn('اشرحلي الوحدة التانية'),
@@ -1458,7 +1772,7 @@ describe('a short topic query with hits narrows the scope to its hit window', ()
     ...bookAs('study', 'Read and explain.', 'book'),
     { when: /ID only/, says: menu },
     { when: /TL;DR recap/i, says: 'Artificial intelligence recap.' },
-    { when: /revising a book part by part in one connected/i, says: (user: string) => /artificial intelligence/i.test(user) ? 'Artificial intelligence is taught here.' : 'This part teaches the book.' },
+    { when: /revising a book part by part in one connected|writing revision notes from book pages/i, says: (user: string) => /artificial intelligence/i.test(user) ? 'Artificial intelligence is taught here.' : 'This part teaches the book.' },
     { when: /answering a student from their book/i, says: 'Artificial intelligence is taught here (p. 141).' },
   ])
   const partsOf = (events: Array<{ type: string; message?: string }>) => {
@@ -1515,7 +1829,7 @@ describe('a short topic query with hits narrows the scope to its hit window', ()
         }),
         { ...limits, maxPages: 400 },
       )
-      expect(partsOf(events)).toBe(32)
+      expect(partsOf(events)).toBe(38)
       expect(Math.min(...result.pages)).toBe(1)
       expect(Math.max(...result.pages)).toBe(189)
       expect(model.prompts.some((prompt) => /Pick the numbered part/i.test(prompt))).toBe(false)

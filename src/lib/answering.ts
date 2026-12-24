@@ -94,6 +94,7 @@ export function houseRules({ agent = {}, language = 'auto', englishOnly = false,
       persona({ voice: agent.voice || 'warm', language: spokenLanguage, compact: true, modelLabel, placement }),
       'Rules:',
       '- Start with the answer itself. Never use a thinking or reasoning block: thinking is off, there is no private reasoning step.',
+      '- If part of your answer turns out wrong, fix it silently: never write "hmm", "wait", "I was wrong" or any note about your process.',
       '- Markdown: short paragraphs, "-" lists, **bold** for key words. No HTML, no LaTeX: write maths as plain text (x^2, 3/4, √9).',
       `- Length: ${intent === 'write' ? style.write : style.chat}`,
       '- If you are not sure of a fact, say so instead of inventing it. Calculations: show each step on its own plain line.',
@@ -117,6 +118,7 @@ export function houseRules({ agent = {}, language = 'auto', englishOnly = false,
     PREAMBLE[replyStyle] || PREAMBLE.balanced,
     'Rules for every answer:',
     '- Start with the answer itself. Do not describe what you are about to do.',
+    '- If part of your answer turns out wrong, fix it silently: never write "hmm", "wait", "I was wrong" or any note about your process.',
     '- Never use a thinking or reasoning block: thinking is off, there is no private reasoning step, and the visible answer must start with the answer itself, never with a plan or notes to yourself.',
     '- Use Markdown: short paragraphs, "-" lists, **bold** for key words, and fenced code blocks for code. Never output HTML.',
     `- ${mathRule(agent.math || 'plain', spokenLanguage)}`,
@@ -307,6 +309,11 @@ export function tidyAnswer(answer: string, question: string): string {
   const transcript = /(?:^|\n)\s*(?:lucy|locy|assistant|student|user|you)\s*[:：]/i.exec(text)
   if (transcript) text = text.slice(0, transcript.index)
   text = text.replace(/\b(hope (this|that) helps|hope that helped|let me know if|feel free to ask|if you have any (more )?questions|i'?m here to help|happy to help)\b[^.\n]*[.!?]?\s*/gi, '')
+  // Self-correction narration ("hmm, I'm wrong, let me try again") is process, not answer.
+  text = text.replace(/(?:^|\n|(?<=[.!?])\s)(?:hmm+|hmmm+|wait|no wait|oops|oh)[,!.…\s-]+(?:(?:i(?:'m|’m| am))\s+(?:wrong|not sure|confused|mistaken)|(?:that|this)(?:'s|’s| is)\s+(?:not right|wrong)|let me\s+(?:try|rethink|reconsider))[^.!?\n]*[.!?]?\s*/gi, ' ')
+  text = text.replace(/\blet me\s+(?:try again|rethink|reconsider)[^.!?\n]*[.!?]?\s*/gi, ' ')
+  text = text.replace(/(?:همم+|لحظة)[,!.…\s-،]*(?:أنا|انا)\s+غلط[^.!?\n]*[.!?]?\s*/g, ' ')
+  text = text.replace(/خليني\s+(?:أجرب|اجرب|أعيد|اعيد)[^.!?\n]*[.!?]?\s*/g, ' ')
   text = text.replace(/(?:^|\n)\s*(?:i'?m |i am )?glad you asked\b[^.\n]*[.!?—–-]?\s*/gi, '\n')
   text = text.replace(/(?:^|\n)\s*(?:that'?s a |what a )?(?:great|good|nice) question\b[^.\n]*[.!?—–-]?\s*/gi, '\n')
   text = text.replace(/\b(?:if you(?:'d|’d)? (?:want|like|prefer)|if you(?:'re|’re) interested)[, ]+(?:i|we)\s+(?:can|could|will)\b[^.\n]*[.!?]?\s*/gi, '')

@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { createPortal } from 'react-dom'
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, RefreshCw, X } from 'lucide-react'
 import { Mascot } from '@/components/mascot'
+import { BootSkeleton } from '@/components/boot-skeleton'
 import { isUnterminatedThinking, looksUngrounded, splitThinking, stripLooseThinking, tidyAnswer } from '@/lib/answering'
 import { bridge, isDesktop, isMobileApp } from '@/lib/bridge'
 import { noteModelDownloaded, STARTED_EVENT } from '@/lib/companion'
@@ -413,9 +414,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   if (!value) {
     return (
       <div className="boot" aria-busy="true">
-        <div className="boot__brand" aria-hidden="true">
-          <Mascot mood="happy" size={128} />
-        </div>
+        <BootSkeleton />
       </div>
     )
   }

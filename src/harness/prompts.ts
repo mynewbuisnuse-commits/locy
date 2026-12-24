@@ -547,7 +547,32 @@ export function studyPartPrompt(input: {
   part: number
   parts: number
   covered?: string[]
+  local?: boolean
 }): string {
+  if (input.local) {
+    return [
+      `Book: "${input.book}".`,
+      input.windowTitle ? `Topic: ${input.windowTitle}.` : '',
+      `Request: ${clip(input.student, 300)}`,
+      `This is part ${input.part} of ${input.parts} (${input.label}) of one continuous explanation.`,
+      input.carry
+        ? `The notes so far end with:\n${clip(input.carry, 400)}\nContinue directly from there - same flow, do not restart or repeat.`
+        : 'Start directly with the first idea on these pages.',
+      input.covered?.length
+        ? `Already taught - do not repeat these; add only what is new:\n${input.covered.slice(-10).map((line) => `- ${clip(line, 120)}`).join('\n')}`
+        : '',
+      `The pages to teach now:\n${input.pagesText}`,
+      [
+        'Teach the subject of these pages directly, in the student\'s language (Arabic if they wrote Arabic, English if they wrote English).',
+        'Write short paragraphs, **bold** key terms, numbered steps for a process, and a small table only when the pages compare things.',
+        'Explain every formula in words and write it exactly as printed on the page. Cite the page as (p. N).',
+        'Use ONLY facts from these pages. Ignore exercises, true/false lists and garbled text. If these pages have nothing important, reply exactly: SKIP',
+        'If the request asked for only one kind of content (laws, formulas, definitions, questions, examples), include only that kind.',
+        'Never write about the student, the book, the pages, or the request. Never write "In summary", "Summary of pages", "Key points", "Citations", "Formulas and definitions", "Formula:", "Law:", "Key idea:", "TL;DR", "Flashcards". Use a lesson heading only if the pages print that heading - never invent lesson names or numbers.',
+        'No recap, no meta notes, no offer to help.',
+      ].join('\n'),
+    ].filter(Boolean).join('\n\n')
+  }
   return [
     `The book is "${input.book}".`,
     input.windowTitle ? `The student is revising: ${input.windowTitle}.` : '',
@@ -566,7 +591,9 @@ export function studyPartPrompt(input: {
       'Begin with the NEW idea on these pages (or the continuation of the idea above) in one direct sentence. Never re-define what was already taught. If a page repeats an idea from the covered list, give only its new detail — a repeated definition is a failed part.',
       'TEACH it, do not paraphrase it. Explain each part the way YOU judge best for this content — your own shape, your own headings and wording. There is no fixed template and no canned labels: a process wants steps, a comparison wants a table, a formula wants the formula explained symbol by symbol, a story wants its scene retold, a figure wants a short description of what is drawn and what the labels point to. Choose what this part needs.',
       'Make it visual and easy to scan in whatever shape fits: short paragraphs, **bold** key terms, a small markdown table when the pages compare two things, one short worked example when they give numbers, and a description in words when a figure carries the idea.',
-      'STRUCTURE IS MANDATORY in every part - never a wall of plain paragraphs: put each law, formula and key rule in a callout blockquote (a line starting "> **Formula:** ..." or "> **Law:** ..."), comparisons and lists of three or more items in a markdown table, and facts the student must memorize as flashcards (one blockquote per card: "> Q: ..." then "> A: ..." on the next line inside the same blockquote, no blank line between). A part with none of these shapes is a failed part.',
+      input.local
+        ? 'Keep it compact and scannable: short paragraphs, **bold** key terms, bullets for lists, a small markdown table only when the pages compare things. Write normal teaching prose with no template labels (never "Formula:", "Key idea:", "TL;DR", "Flashcards", "Q:"/"A:"), no flashcards and no recap.'
+        : 'STRUCTURE IS MANDATORY in every part - never a wall of plain paragraphs: put each law, formula and key rule in a callout blockquote (a line starting "> **Formula:** ..." or "> **Law:** ..."), comparisons and lists of three or more items in a markdown table, and facts the student must memorize as flashcards (one blockquote per card: "> Q: ..." then "> A: ..." on the next line inside the same blockquote, no blank line between). A part with none of these shapes is a failed part.',
       'Numbers and examples come ONLY from these pages: never invent new values, circuits, devices, or "opposite figure" setups. If a worked example does not compute cleanly, drop it instead of guessing a result.',
       'Formulas: use only formulas printed on the pages, explained in plain words. Never invent a formula or combine two printed formulas into a new one (for example never write I = W/(Q×t)). If a formula is garbled, leave it out.',
       'When the pages themselves print the correct version of a common mistake, you may name that mistake and correct it in your own words. Never invent a correction the pages do not support.',
@@ -584,6 +611,39 @@ export function studyPartPrompt(input: {
       'Cite the page an idea came from as (p. N) at the end of its paragraph.',
     ].join('\n'),
   ].filter(Boolean).join('\n\n')
+}
+
+// Simple local study prompt: a few pages and the job, nothing else. The old local
+// prompt carried the previous notes and a list of "already taught" ideas, which made a
+// small model repeat earlier content; the duplicate cleaner then left broken fragments.
+// A plain page-to-notes request produced clean notes in every real test.
+export function studyPagesPrompt(input: { book: string; student: string; pagesText: string; label: string }): string {
+  const range = input.label.replace(/^pp?\.\s*/i, '')
+  return [
+    `${/[-–—]/.test(range) ? 'Pages' : 'Page'} ${range} from "${input.book}":`,
+    input.pagesText,
+    `Request: ${clip(input.student, 300)}`,
+    "Write revision notes that teach these pages in your own words, in the student's language (Arabic if they wrote Arabic, English if they wrote English). Start directly with the first idea.",
+    'Write short paragraphs with **bold** key terms, bullets for lists, and numbered steps for a process.',
+    'If the request asks for only one kind of content (laws, formulas, definitions, questions, examples), include only that kind.',
+    'Use only facts on these pages. Ignore exercises, true/false lists and garbled text. If these pages have nothing important, reply exactly: SKIP',
+    'Do not copy the pages. Do not mention the student, the book, or these pages.',
+    'Explain formulas in words and write them exactly as printed. Cite each fact as (p. N).',
+    'Never write meta notes, recaps, offers to help, or template labels like "Formula:", "Key idea:", "Summary of pages", "Key points", "Citations", "TL;DR", "Flashcards". Use a lesson heading only if the pages print it.',
+  ].join('\n\n')
+}
+
+// One simple page per call, used when a batched local reply echoed the pages or came back
+// broken. No carry, no covered list, no part framing: just the page and the job.
+export function singlePagePrompt(input: { book: string; pageNumber: number; text: string }): string {
+  return [
+    `Page ${input.pageNumber} from "${input.book}":`,
+    input.text,
+    'Write short revision notes that teach this page in your own words.',
+    'Do not copy the page text. Do not mention the page, the student, or the book.',
+    'Explain formulas in words and write them as printed. Use only facts on this page. Cite the page as (p. N).',
+    'If the page is only exercises or nonsense, reply SKIP.',
+  ].join('\n\n')
 }
 
 export function readPrompt(input: {
@@ -638,7 +698,23 @@ export function writePrompt(input: {
   ].filter(Boolean).join('\n\n')
 }
 
-export function answerPrompt(input: { book: string; student: string; pagesText: string; history: string; section?: string }): string {
+export function answerPrompt(input: { book: string; student: string; pagesText: string; history: string; section?: string; local?: boolean }): string {
+  if (input.local) {
+    return [
+      `Book: "${input.book}".`,
+      input.section ? `Section: ${input.section}.` : '',
+      input.history ? `Earlier in this conversation:\n${input.history}` : '',
+      `Pages from the book:\n${input.pagesText}`,
+      `Question: ${clip(input.student, 600)}`,
+      [
+        'Answer in the student\'s language, using ONLY these pages.',
+        'Open with the direct answer in one bold sentence, then teach in short paragraphs with **bold** key terms.',
+        'If the question asked for only one kind of content (laws, formulas, definitions, questions, examples), give only that kind.',
+        'Explain formulas in words and show them exactly as printed. Cite pages as (p. N) for every claim.',
+        'Never write about the student, the book, the pages, or the question. No "Formula:", "Key idea:", "Key points:", "In summary", "TL;DR", "Flashcards" or "Q:/A:" labels, no recap, no meta notes. If the pages do not cover it, say so plainly.',
+      ].join('\n'),
+    ].filter(Boolean).join('\n\n')
+  }
   return [
     `The book is "${input.book}".`,
     input.section ? `The section the student means: ${input.section}` : '',
@@ -649,18 +725,29 @@ export function answerPrompt(input: { book: string; student: string; pagesText: 
       input.section
         ? `Teach what THIS SECTION (${input.section}) contains, using the pages above, in the student's language — the language they wrote in. Do not summarise the whole book or describe its structure — explain the section's content.`
         : 'Answer the student from these pages, in their language.',
-      [
-        'Arrange it like a clear teacher, easy to scan:',
-        '1. Open with the direct answer in one bold sentence — the bottom line.',
-        '2. Then teach in short paragraphs. **Bold** key terms and formulas.',
-        '3. Use a ## heading only when the topic clearly shifts; bullets for lists, numbered steps for procedures.',
-        '4. When the pages compare two things or list three or more items, a markdown table is REQUIRED - never a paragraph list.',
-        '5. When the pages give numbers or a formula, show one short worked example.',
-        '6. Where the pages carry a figure, add a **Diagram:** line describing it in words.',
-        '7. End with a one-line recap starting with **TL;DR**.',
-        '8. STRUCTURE IS MANDATORY - never a wall of plain paragraphs: put each law, formula and key rule in a callout blockquote on its own line starting "> **Formula:** ..." (or **Law:** / **Key idea:**).',
-        '9. Flashcards for memorization: when the answer teaches facts to remember, end with 2-4 flashcards - one blockquote per card with Q: and A: on separate lines inside the SAME blockquote (no blank line between them), exactly in this shape:\n> Q: What is electric current?\n> A: The flow of electric charge through a conductor (p. 112).',
-      ].join('\n'),
+      (input.local
+        ? [
+            'Teach it like a clear teacher, compact and easy to scan:',
+            '1. Open with the direct answer in one bold sentence.',
+            '2. Then explain in short paragraphs. **Bold** the key terms and formulas exactly as the pages write them.',
+            '3. Use a ## heading only when the topic clearly shifts; bullets for lists, numbered steps for a process.',
+            '4. Use a small markdown table only when the pages themselves compare things.',
+            '5. When the pages print a formula or a worked example, explain it step by step.',
+            '6. Write normal teaching prose. Never use template labels: no "Formula:", no "Key idea:", no "TL;DR", no "Flashcards", no "Q:"/"A:" cards.',
+            '7. No flashcards and no recap section. Keep it complete but short.',
+          ].join('\n')
+        : [
+            'Arrange it like a clear teacher, easy to scan:',
+            '1. Open with the direct answer in one bold sentence — the bottom line.',
+            '2. Then teach in short paragraphs. **Bold** key terms and formulas.',
+            '3. Use a ## heading only when the topic clearly shifts; bullets for lists, numbered steps for procedures.',
+            '4. When the pages compare two things or list three or more items, a markdown table is REQUIRED - never a paragraph list.',
+            '5. When the pages give numbers or a formula, show one short worked example.',
+            '6. Where the pages carry a figure, add a **Diagram:** line describing it in words.',
+            '7. End with a one-line recap starting with **TL;DR**.',
+            '8. STRUCTURE IS MANDATORY - never a wall of plain paragraphs: put each law, formula and key rule in a callout blockquote on its own line starting "> **Formula:** ..." (or **Law:** / **Key idea:**).',
+            '9. Flashcards for memorization: when the answer teaches facts to remember, end with 2-4 flashcards - one blockquote per card with Q: and A: on separate lines inside the SAME blockquote (no blank line between them), exactly in this shape:\n> Q: What is electric current?\n> A: The flow of electric charge through a conductor (p. 112).',
+          ].join('\n')),
       'Cite a page as (p. 12) for every claim it supports. Only state what the pages say; if they do not cover it, say so plainly.',
       'Teach only what serves this ask: skip anything on these pages that does not answer the student - unrelated prose, repetition, or exercises they did not ask about - silently, without mentioning the skip.',
       'Write only the answer. Do not mention notes, searching, or this process.',

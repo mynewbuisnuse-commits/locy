@@ -6,6 +6,7 @@ import { parseToc, type TocEntry } from './toc'
 const CONTENTS_SPAN = 1
 const CONTENTS_PAGE_CHARS = 1100
 const OPENING_SAMPLES = 40
+const CONTENTS_SCAN_PAGES = 8
 
 export async function buildBookMap(
   source: BookSource,
@@ -13,13 +14,14 @@ export async function buildBookMap(
   limits: HarnessLimits,
 ): Promise<BookMap> {
   const total = Math.max(0, Number(source.pageCount) || 0)
-  const contentsPage = Number(source.contentsPage) || null
 
   if (!total) {
     return { book: source.name, pageCount: 0, contents: '', lines: [], toc: [], ranges: [], text: `The book "${source.name}" has no readable pages.` }
   }
 
-  let ranges = normaliseRanges(source.tocRanges, total)
+  const contentsPage = (Number(source.contentsPage) || 0) || (await findContentsPage(deps, total)) || 0
+  let ranges = normaliseRanges(source.tocRanges, total, contentsPage)
+    .filter((range) => !isContentsRange(range, contentsPage))
 
   const contentsParts: string[] = []
   const contentsFull: string[] = []
@@ -39,10 +41,11 @@ export async function buildBookMap(
       contentsFull.push(`Contents page ${p}:\n${text}`)
     }
     toc = parseToc(contentsFull.join('\n\n'))
+    const firstLessonPage = Math.max(2, contentsPage + 1)
     if (toc.length >= 3 && toc.length <= 500) {
-      const firstStructuredStart = ranges.length ? Math.min(...ranges.map((range) => range.startPage)) : 0
-      const lessons = rangesFromToc(toc, total)
-        .filter((range) => range.startPage >= firstStructuredStart && plausibleLesson(range.title, range.startPage)
+      const firstStructuredStart = ranges.length ? Math.min(...ranges.map((range) => range.startPage)) : firstLessonPage
+      const lessons = rangesFromToc(toc, total, { minStartPage: firstLessonPage })
+        .filter((range) => range.startPage >= firstStructuredStart && plausibleLesson(range.title, range.startPage, firstLessonPage)
           && !ranges.some((existing) => existing.level === 1 && Math.abs(existing.startPage - range.startPage) <= 3))
         .map((range) => {
           const host = ranges.find((candidate) => range.startPage >= candidate.startPage && range.startPage <= candidate.endPage)
@@ -55,7 +58,7 @@ export async function buildBookMap(
       ranges = [...ranges, ...lessons.filter((lesson) => !seen.has(`${lesson.title}|${lesson.startPage}`))]
         .sort((a, b) => a.startPage - b.startPage || (a.level ?? 0) - (b.level ?? 0))
     } else if (!ranges.length && toc.length) {
-      ranges = rangesFromToc(toc, total)
+      ranges = rangesFromToc(toc, total, { minStartPage: firstLessonPage })
     }
   }
   const contents = contentsParts.join('\n\n')
@@ -111,7 +114,34 @@ function openingPages(total: number, ranges: SourceRange[], contentsPage: number
     .sort((a, b) => a - b)
 }
 
-function normaliseRanges(input: SourceRange[] | undefined, total: number): SourceRange[] {
+async function findContentsPage(deps: Pick<HarnessDeps, 'loadPage'>, total: number): Promise<number | null> {
+  for (let p = 1; p <= Math.min(total, CONTENTS_SCAN_PAGES); p += 1) {
+    const page = await safePage(deps, p)
+    if (page && looksLikeContentsPage(String(page.text || ''))) return p
+  }
+  return null
+}
+
+export function looksLikeContentsPage(text: string): boolean {
+  let hits = 0
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.replace(/\s+/g, ' ').trim()
+    if (!line) continue
+    if (!/(?:lesson|unit|chapter|درس|وحدة|فصل)\b/i.test(line)) continue
+    if (/(?:page|p\.|صفحة)\s*\d{1,4}\s*$/i.test(line) || /[.·…]{2,}\s*\d{1,4}\s*$/.test(line)) hits += 1
+    if (hits >= 2) return true
+  }
+  return false
+}
+
+function isContentsRange(range: SourceRange, contentsPage: number): boolean {
+  if (!contentsPage) return false
+  if (range.startPage > contentsPage || range.endPage < contentsPage) return false
+  const name = `${range.title} ${range.label || ''}`
+  return range.startPage === range.endPage || /contents|table of contents|index|course map|unit index|فهرس|المحتويات/i.test(name)
+}
+
+function normaliseRanges(input: SourceRange[] | undefined, total: number, contentsPage = 0): SourceRange[] {
   const parsed = (Array.isArray(input) ? input : [])
     .map((entry) => {
       const start = Math.floor(Number(entry?.startPage))
@@ -141,15 +171,16 @@ function normaliseRanges(input: SourceRange[] | undefined, total: number): Sourc
     : { ...range, endPage: Math.min(total, (parsed[i + 1]?.startPage ?? total + 1) - 1) }))
     .filter((range) => range.endPage >= range.startPage)
   if (cleaned.length > 1) {
-    const real = cleaned.filter((range) => range.startPage > 2
+    const frontMatter = contentsPage || 2
+    const real = cleaned.filter((range) => range.startPage > frontMatter
       || range.endPage - range.startPage + 1 <= Math.max(1, Math.floor(total * 0.55)))
     if (real.length) return real
   }
   return cleaned
 }
 
-function plausibleLesson(title: string, startPage: number): boolean {
-  if (startPage < 3) return false
+function plausibleLesson(title: string, startPage: number, minStartPage = 3): boolean {
+  if (startPage < minStartPage) return false
   return plausibleLessonTitle(title)
 }
 

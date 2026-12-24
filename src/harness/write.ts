@@ -8,26 +8,50 @@ export async function continueIfTruncated(
   deps: Pick<HarnessDeps, 'complete' | 'isCancelled'>,
   request: { system: string; user: string; maxTokens: number; temperature?: number },
   text: string,
+  options: { expectChars?: number; maxRounds?: number } = {},
 ): Promise<string> {
+  const expect = Number(options.expectChars) || 0
+  const maxRounds = Math.max(1, options.maxRounds ?? 2)
   let out = text
-  for (let round = 0; round < 2; round += 1) {
+  for (let round = 0; round < maxRounds; round += 1) {
     const trimmed = out.trim()
-    if (trimmed.length < 200) break
-    if (/[.!?…]["”’'\*\]]?\s*$/.test(trimmed)) break
     if (deps.isCancelled()) break
+    // A trailing citation like "(p. 116)" or a closing "**" hides the final full stop.
+    // Strip those wrappers before judging whether the answer actually ended cleanly,
+    // otherwise a finished part is "continued" into a paraphrase of itself.
+    // A bare "(30)" and "(Page 6)" are page citations too; missing them made a finished
+    // part look unfinished and the model re-taught the whole part as a duplicate.
+    const tail = trimmed
+      .replace(/(?:\s*\((?:pp?\.?|pages?)?\s*\d+(?:\s*[-–—,]\s*\d+)?\)\s*)+$/i, '')
+      .replace(/[\s*_`'""')\]]+$/, '')
+    const endedCleanly = /[.!?…)][*_'"”’]*$/.test(tail)
+    const tooShort = expect > 0 && trimmed.length < expect
+    if (!tooShort) {
+      if (trimmed.length < 200) break
+      if (endedCleanly) break
+    }
+    // A clean full stop is not proof the model finished the pages: a local model often
+    // writes one tidy paragraph and stops. If the answer is far shorter than the pages it
+    // was given, make it keep teaching the rest - a deterministic second pass, not a prompt trick.
+    const hint = tooShort
+      ? 'You stopped early and left most of the pages untaught. Teach the remaining ideas from the pages now, in the same style and depth, without repeating anything already written.'
+      : 'Continue the answer EXACTLY where it stopped — do not repeat anything already written.'
     const more = String(await deps.complete({
       ...request,
       maxTokens: 1200,
-      user: `${request.user}\n\nContinue the answer EXACTLY where it stopped — do not repeat anything already written. Continue from:\n...${trimmed.slice(-300)}`,
+      user: `${request.user}\n\n${hint} Continue from:\n...${trimmed.slice(-300)}`,
     }) ?? '').trim()
     if (!more) break
-    out = `${trimmed} ${more}`
+    if (out.includes(more) || trimmed.endsWith(more)) break
+    const next = `${trimmed} ${more}`
+    if (next.length <= out.length + 20) break
+    out = next
   }
   return out
 }
 
 export async function writeAnswer(
-  input: { book: string; student: string; pagesText: string; history: string; section?: string },
+  input: { book: string; student: string; pagesText: string; history: string; section?: string; local?: boolean },
   deps: Pick<HarnessDeps, 'complete' | 'isCancelled'>,
 ): Promise<string> {
   if (deps.isCancelled()) throw new CancelledError()

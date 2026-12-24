@@ -2286,4 +2286,5 @@ export const ar: Record<string, string> = {
   "⚠ Not in the pages Locy read — check it yourself": "⚠ مش في الصفحات اللي قريتها لوسي — اتأكد بنفسك",
   "日本語": "日本語",
   "简体中文": "简体中文",
+  "Restore": "استعادة",
 }
